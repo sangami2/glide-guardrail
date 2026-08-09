@@ -10,7 +10,6 @@ const routes = [
   "/app/simulator",
   "/app/integrations",
   "/app/integrations/incident",
-  "/app/releases",
   "/app/audit",
   "/app/settings"
 ];

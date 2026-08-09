@@ -20,7 +20,6 @@ Aggregator reservations, payments, permits, and facility systems can all contrib
 - **Policy Studio** — structured, readable rules plus AI-assisted policy intake and ambiguity detection
 - **Simulator** — representative scenarios, deterministic evaluation traces, and a pre-publish test suite
 - **Integrations** — service health, system flow, incident traces, payload evidence, and defect generation
-- **Release Readiness** — requirements, rule quality, simulation, integration, UAT, and approval gates
 - **Audit Log** — an expandable operational story from reservation through system and human decisions
 - **Settings** — persisted workspace defaults, notification preferences, and role/access preview
 
@@ -32,7 +31,7 @@ Most individual systems can show their own state. The harder product problem is 
 
 ## Personas
 
-- **Product Manager** — requirement clarity, edge cases, acceptance criteria, system health, and release readiness
+- **Product Manager** — requirement clarity, edge cases, acceptance criteria, system health, and publication readiness
 - **Compliance Operations Manager** — policy configuration, exceptions, decision explanation, and enforcement traceability
 - **Integration / Engineering Lead** — reliability, latency, retries, failed payloads, and reproducible defect context
 - **Site / Campus Administrator** — location rules, event profiles, operating hours, permits, and UAT
@@ -47,7 +46,7 @@ The in-product role switcher demonstrates RBAC for Product Manager, Compliance A
 4. Simulate student, faculty, and aggregator scenarios before publishing.
 5. Investigate the degraded SpotHero synchronization path and inspect a reservation event trace.
 6. Generate a reviewable engineering defect with operational acceptance criteria.
-7. Inspect release gates and UAT blockers before requesting approval.
+7. Inspect publication blockers and approval evidence in Policy Studio.
 8. Follow the full audit story from reservation receipt to a temporary, human-approved entitlement.
 
 ## Product decisions
@@ -73,7 +72,7 @@ Rules are modeled as tenant- and location-scoped profiles. Event variants can in
 
 ## AI and human-in-the-loop philosophy
 
-AI in this concept can extract explicit statements, identify ambiguity, summarize evidence, classify likely failure points, and draft artifacts. It cannot publish production policy, issue or override a violation, honor a reservation, resolve an incident, or bypass a release gate.
+AI in this concept can extract explicit statements, identify ambiguity, summarize evidence, classify likely failure points, and draft artifacts. It cannot publish production policy, issue or override a violation, honor a reservation, resolve an incident, or bypass a publication safeguard.
 
 Suggestions remain labeled and reviewable. Consequential actions require an authorized person, an explicit confirmation, a reason, and an audit event.
 
@@ -91,7 +90,7 @@ The demo uses deterministic local behavior rather than an external model API, so
 - Node’s built-in test runner for critical compliance and RBAC behavior
 - No backend or special deployment infrastructure
 
-The product uses one coherent fictional tenant—Lakeview University in Chicago—and stable identifiers across vehicles, reservations, policies, incidents, evaluations, requests, releases, and audit events.
+The product uses one coherent fictional tenant—Lakeview University in Chicago—and stable identifiers across vehicles, reservations, policies, incidents, evaluations, requests, and audit events.
 
 ## Running locally
 
@@ -108,7 +107,7 @@ Primary routes:
 
 - `/` — public landing page
 - `/app` — live product
-- `/app/policies`, `/app/simulator`, `/app/integrations`, `/app/releases`, `/app/audit`
+- `/app/policies`, `/app/simulator`, `/app/integrations`, `/app/audit`
 - `/case-study` — product case study
 - `/about` — creator contact and independent-concept context
 

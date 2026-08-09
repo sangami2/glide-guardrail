@@ -9,6 +9,23 @@ function monitorConsole(page: Page) {
   return errors;
 }
 
+function currentChicagoDate() {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Chicago", weekday: "long", year: "numeric", month: "long", day: "numeric"
+  }).formatToParts(now);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  const inputParts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(now);
+  const inputValues = Object.fromEntries(inputParts.map(part => [part.type, part.value]));
+  return {
+    long: `${values.weekday} · ${values.month} ${values.day}, ${values.year}`,
+    calendar: `${values.month} ${values.day}, ${values.year}`,
+    input: `${inputValues.year}-${inputValues.month}-${inputValues.day}`
+  };
+}
+
 test("public navigation reaches every product entry point", async ({ page }) => {
   const errors = monitorConsole(page);
   await page.goto("/");
@@ -34,6 +51,20 @@ test("location selector opens from the chevron surface and changes operational s
   expect(errors).toEqual([]);
 });
 
+test("the current calendar date stays consistent across operational workflows", async ({ page }) => {
+  const errors = monitorConsole(page);
+  const expected = currentChicagoDate();
+  await page.goto("/app");
+  await expect(page.locator(".page-header .eyebrow")).toContainText(expected.long);
+  await page.goto("/app/simulator");
+  await expect(page.getByLabel("Date")).toHaveValue(expected.input);
+  await page.goto("/app/audit");
+  await expect(page.locator(".static-filter").getByText(expected.calendar)).toBeVisible();
+  await page.goto("/app/integrations/incident");
+  await expect(page.locator(".payload-panel pre")).toContainText(expected.input);
+  expect(errors).toEqual([]);
+});
+
 test("role selector changes real permissions and visible access explanation", async ({ page }) => {
   const errors = monitorConsole(page);
   await page.goto("/app/policies");
@@ -51,10 +82,11 @@ test("notifications close after action and confirmation toasts are dismissible",
   const errors = monitorConsole(page);
   await page.goto("/app");
   await page.getByRole("button", { name: "Open notifications" }).click();
-  await page.getByRole("button", { name: /Release remains blocked/ }).click();
-  await expect(page).toHaveURL(/\/app\/releases$/);
+  await page.getByRole("button", { name: /Policy ambiguity unassigned/ }).click();
+  await expect(page).toHaveURL(/\/app\/policies$/);
   await expect(page.getByRole("dialog", { name: "Notifications" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Run final checks" }).click();
+  await page.getByRole("button", { name: "Operational scope: LOT C" }).click();
+  await page.getByRole("option", { name: /NORTH GARAGE/ }).click();
   await expect(page.getByRole("status")).toBeVisible();
   await page.getByRole("button", { name: "Dismiss notification" }).click();
   await expect(page.getByRole("status")).toHaveCount(0);
@@ -75,7 +107,7 @@ test("Policy Studio sections, rules, condition editor, history, and governance r
   await page.getByRole("button", { name: "Toggle rule history" }).click();
   await expect(page.getByText("R-116 change history")).toBeVisible();
   await page.getByRole("button", { name: /Audit & Publishing/ }).click();
-  await expect(page.getByRole("heading", { name: "Governance and release controls" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Governance and publishing controls" })).toBeVisible();
   await page.getByRole("button", { name: /Approval evidence/ }).click();
   await expect(page.getByText("Profile changelog", { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
@@ -115,20 +147,6 @@ test("integration rows and architecture nodes open details; incident actions per
   await page.getByRole("button", { name: "Confirm retry" }).click();
   await expect(page.getByText("Retry attempt 3 queued")).toBeVisible();
   await expect(page.getByRole("button", { name: /Retry queued/ })).toBeDisabled();
-  expect(errors).toEqual([]);
-});
-
-test("release gates and UAT rows all expose evidence", async ({ page }) => {
-  const errors = monitorConsole(page);
-  await page.goto("/app/releases");
-  await page.getByRole("button", { name: /Requirements/ }).click();
-  await expect(page.getByText("Evidence is complete and this gate needs no action.")).toBeVisible();
-  await page.getByRole("button", { name: /UAT.*8 \/ 10/ }).click();
-  await page.getByRole("button", { name: "Review blocker" }).click();
-  await expect(page.getByRole("heading", { name: "Release blocker" })).toBeVisible();
-  await page.getByRole("button", { name: "Close" }).last().click();
-  await page.getByRole("button", { name: "Open UAT-008 evidence" }).click();
-  await expect(page.getByText("Passed against trace EVL-4011")).toBeVisible();
   expect(errors).toEqual([]);
 });
 

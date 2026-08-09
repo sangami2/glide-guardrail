@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Activity, AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, Bell, BookOpenCheck, Bot, Box, Building2,
-  Check, CheckCircle2, ChevronDown, ChevronRight, CircleDot, ClipboardCheck, Clock3, Cloud,
-  Code2, Command, Copy, Database, ExternalLink, Eye, FileCheck2, FileText, Filter, Gauge,
+  Check, CheckCircle2, ChevronDown, ChevronRight, CircleDot, Clock3, Cloud,
+  Code2, Command, Copy, Database, ExternalLink, Eye, FileText, Filter, Gauge,
   GitBranch, HelpCircle, History, Import, Info, KeyRound, Layers3, LoaderCircle, LockKeyhole, FileSearch,
   Menu, Network, OctagonAlert, ParkingCircle, Play, Plus, Radio, RefreshCw, Search, Settings,
   ShieldCheck, SlidersHorizontal, Sparkles, SquareArrowOutUpRight, Terminal, TestTube2, User,
@@ -14,21 +14,63 @@ import {
 import { auditEvents, feedEvents, incidentTrace, integrations, locations, policyProfiles, tenant } from "@/lib/data";
 import type { ComplianceState, FeedEvent, Health, Role } from "@/lib/types";
 
-export type AppPage = "command" | "policy" | "simulator" | "integrations" | "release" | "audit" | "settings";
+export type AppPage = "command" | "policy" | "simulator" | "integrations" | "audit" | "settings";
 type Page = AppPage;
-type ModalName = "policyImport" | "defect" | "approval" | "blocker" | "confirm" | "retry" | "escalate" | "publish" | null;
+type ModalName = "policyImport" | "defect" | "blocker" | "confirm" | "retry" | "escalate" | "publish" | null;
+type TimezonePreference = "America/Chicago (CT)" | "UTC";
+
+function timeZoneId(timezone:TimezonePreference) {
+  return timezone==="UTC" ? "UTC" : "America/Chicago";
+}
+
+function calendarDateParts(date:Date,timezone:TimezonePreference) {
+  const parts=new Intl.DateTimeFormat("en-US",{
+    timeZone:timeZoneId(timezone),weekday:"long",year:"numeric",month:"long",day:"numeric"
+  }).formatToParts(date);
+  return Object.fromEntries(parts.map(part=>[part.type,part.value]));
+}
+
+function formatLongCalendarDate(date:Date|null,timezone:TimezonePreference) {
+  if(!date)return "Today";
+  const parts=calendarDateParts(date,timezone);
+  return `${parts.weekday} · ${parts.month} ${parts.day}, ${parts.year}`;
+}
+
+function formatDateInput(date:Date|null,timezone:TimezonePreference) {
+  if(!date)return "";
+  const parts=new Intl.DateTimeFormat("en-US",{
+    timeZone:timeZoneId(timezone),year:"numeric",month:"2-digit",day:"2-digit"
+  }).formatToParts(date);
+  const values=Object.fromEntries(parts.map(part=>[part.type,part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function formatShortOffsetDate(date:Date|null,daysAgo:number,timezone:TimezonePreference) {
+  if(!date)return daysAgo===1?"Yesterday":"Earlier";
+  const shifted=new Date(date.getTime()-daysAgo*86_400_000);
+  return new Intl.DateTimeFormat("en-US",{timeZone:timeZoneId(timezone),month:"short",day:"numeric"}).format(shifted);
+}
+
+function formatScenarioDateTime(date:Date|null,time:string,timezone:TimezonePreference) {
+  const dateKey=formatDateInput(date,timezone);
+  if(!date||!dateKey)return "Current date loading";
+  if(timezone==="UTC")return `${dateKey}T${time}:00Z`;
+  const zonePart=new Intl.DateTimeFormat("en-US",{
+    timeZone:"America/Chicago",timeZoneName:"longOffset"
+  }).formatToParts(date).find(part=>part.type==="timeZoneName")?.value ?? "GMT-06:00";
+  return `${dateKey}T${time}:00${zonePart.replace("GMT","")}`;
+}
 
 const navItems: { id: Page; label: string; icon: typeof Gauge }[] = [
   { id: "command", label: "Command Center", icon: Gauge },
   { id: "policy", label: "Policy Studio", icon: SlidersHorizontal },
   { id: "simulator", label: "Simulator", icon: TestTube2 },
   { id: "integrations", label: "Integrations", icon: Network },
-  { id: "release", label: "Release Readiness", icon: ClipboardCheck },
   { id: "audit", label: "Audit Log", icon: History }
 ];
 
 const rolePermissions: Record<Role, string[]> = {
-  "Product Manager": ["analyze", "simulate", "defect", "approval", "edit"],
+  "Product Manager": ["analyze", "simulate", "defect", "edit"],
   "Compliance Admin": ["analyze", "simulate", "override", "publish", "edit"],
   "Site Admin": ["simulate", "configure", "edit"],
   "Viewer": []
@@ -43,7 +85,6 @@ const pageRoutes: Record<Page, string> = {
   policy: "/app/policies",
   simulator: "/app/simulator",
   integrations: "/app/integrations",
-  release: "/app/releases",
   audit: "/app/audit",
   settings: "/app/settings"
 };
@@ -85,12 +126,11 @@ export default function GuardrailApp({ initialPage = "command", initialIncident 
   const [alertsOpen,setAlertsOpen]=useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [toast, setToast] = useState("");
-  const [operationsApprovalRequested,setOperationsApprovalRequested]=useState(false);
   const [policyTarget,setPolicyTarget]=useState("R-104");
   const [dense,setDense]=useState(true);
   const [integrationNotifications,setIntegrationNotifications]=useState(true);
-  const [releaseNotifications,setReleaseNotifications]=useState(true);
-  const [timezone,setTimezone]=useState<"America/Chicago (CT)"|"UTC">("America/Chicago (CT)");
+  const [timezone,setTimezone]=useState<TimezonePreference>("America/Chicago (CT)");
+  const [currentDate,setCurrentDate]=useState<Date|null>(null);
   const [retryQueued,setRetryQueued]=useState(false);
   const [temporaryEntitlement,setTemporaryEntitlement]=useState(false);
   const [incidentEscalated,setIncidentEscalated]=useState(false);
@@ -106,7 +146,6 @@ export default function GuardrailApp({ initialPage = "command", initialIncident 
     if(savedLocation&&locations.some(item=>item.code===savedLocation)) setLocation(savedLocation);
     setDense(localStorage.getItem("guardrail-density")!=="comfortable");
     setIntegrationNotifications(localStorage.getItem("guardrail-notify-integrations")!=="false");
-    setReleaseNotifications(localStorage.getItem("guardrail-notify-release")!=="false");
     if(localStorage.getItem("guardrail-timezone")==="UTC")setTimezone("UTC");
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -120,13 +159,18 @@ export default function GuardrailApp({ initialPage = "command", initialIncident 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  useEffect(()=>{
+    const updateDate=()=>setCurrentDate(new Date());
+    updateDate();
+    const timer=window.setInterval(updateDate,60_000);
+    return()=>window.clearInterval(timer);
+  },[]);
 
   useEffect(() => localStorage.setItem("guardrail-role", role), [role]);
   useEffect(() => localStorage.setItem("guardrail-environment", environment), [environment]);
   useEffect(() => localStorage.setItem("guardrail-location", location), [location]);
   useEffect(() => localStorage.setItem("guardrail-density", dense?"compact":"comfortable"), [dense]);
   useEffect(() => localStorage.setItem("guardrail-notify-integrations", String(integrationNotifications)), [integrationNotifications]);
-  useEffect(() => localStorage.setItem("guardrail-notify-release", String(releaseNotifications)), [releaseNotifications]);
   useEffect(() => localStorage.setItem("guardrail-timezone", timezone), [timezone]);
   useEffect(() => {
     if (!toast) return;
@@ -151,7 +195,7 @@ export default function GuardrailApp({ initialPage = "command", initialIncident 
     setLocation(next);
     setToast(`${next} selected · Command Center, Simulator, and Audit scope updated`);
   };
-  const alertCount=(integrationNotifications?1:0)+(releaseNotifications?1:0)+1;
+  const alertCount=(integrationNotifications?1:0)+1;
 
   return (
     <div className={`app-frame ${dense?"compact-density":"comfortable-density"}`}>
@@ -200,7 +244,6 @@ export default function GuardrailApp({ initialPage = "command", initialIncident 
             <button className="search-trigger" onClick={() => {setAlertsOpen(false);setSearchOpen(true)}}><Search size={15}/><span><b>Search operations</b><small>Plate, reservation, incident…</small></span><kbd>⌘ K</kbd></button>
             <div className="alerts-anchor" ref={alertsRef}><button className="icon-btn alert-button" aria-label="Open notifications" aria-expanded={alertsOpen} onClick={() => setAlertsOpen(!alertsOpen)}><Bell size={18}/>{alertCount>0&&<span/>}</button>{alertsOpen&&<div className="alerts-popover" role="dialog" aria-label="Notifications"><div className="alerts-head"><div><b>Notifications</b><span>{alertCount} require attention</span></div><button onClick={()=>{setAlertsOpen(false);setSettingsTarget("notifications");go("settings")}}>Preferences</button></div>
               {integrationNotifications&&<button onClick={()=>{setAlertsOpen(false);openIncident()}}><span className="alert-glyph danger"><Network size={15}/></span><span><b>SpotHero synchronization degraded</b><small>8 unresolved entitlements · 26 min</small></span><ChevronRight size={14}/></button>}
-              {releaseNotifications&&<button onClick={()=>{setAlertsOpen(false);go("release")}}><span className="alert-glyph warning"><ClipboardCheck size={15}/></span><span><b>Release remains blocked</b><small>2 UAT scenarios require resolution</small></span><ChevronRight size={14}/></button>}
               <button onClick={()=>{setAlertsOpen(false);go("policy")}}><span className="alert-glyph neutral"><SlidersHorizontal size={15}/></span><span><b>Policy ambiguity unassigned</b><small>Reservation precedence before 5:00 PM</small></span><ChevronRight size={14}/></button>
             </div>}</div>
             <ShellSelect className="role-switcher" label="Demo role" hideLabel value={role} icon={<User size={15}/>} options={Object.keys(rolePermissions).map(value=>({value,detail:rolePermissions[value as Role].length?`${rolePermissions[value as Role].length} enabled capabilities`:"View-only access"}))} onChange={value=>{setRole(value as Role);setToast(`Demo role changed to ${value}`)}}/>
@@ -208,15 +251,14 @@ export default function GuardrailApp({ initialPage = "command", initialIncident 
         </header>
 
         <main className="main-content">
-          {page === "command" && <CommandCenter location={location} timezone={timezone} environment={environment} onSelect={setSelectedFeed} onNavigate={go} onIncident={openIncident} notify={setToast}/>}
-          {page === "policy" && <PolicyStudio role={role} location={location} initialRule={policyTarget} onModal={setModal} notify={setToast}/>}
-          {page === "simulator" && <Simulator role={role} location={location} notify={setToast}/>}
+          {page === "command" && <CommandCenter location={location} timezone={timezone} currentDate={currentDate} environment={environment} onSelect={setSelectedFeed} onNavigate={go} onIncident={openIncident} notify={setToast}/>}
+          {page === "policy" && <PolicyStudio role={role} location={location} currentDate={currentDate} timezone={timezone} initialRule={policyTarget} onModal={setModal} notify={setToast}/>}
+          {page === "simulator" && <Simulator role={role} location={location} currentDate={currentDate} timezone={timezone} notify={setToast}/>}
           {page === "integrations" && (incidentOpen
-            ? <IncidentWorkspace role={role} retryQueued={retryQueued} temporaryEntitlement={temporaryEntitlement} incidentEscalated={incidentEscalated} onBack={() => go("integrations")} onModal={setModal} notify={setToast}/>
+            ? <IncidentWorkspace role={role} currentDate={currentDate} timezone={timezone} retryQueued={retryQueued} temporaryEntitlement={temporaryEntitlement} incidentEscalated={incidentEscalated} onBack={() => go("integrations")} onModal={setModal} notify={setToast}/>
             : <Integrations onIncident={openIncident} notify={setToast}/>)}
-          {page === "release" && <ReleaseReadiness role={role} location={location} onModal={setModal} notify={setToast} approvalRequested={operationsApprovalRequested}/>}
-          {page === "audit" && <AuditLog location={location} notify={setToast}/>}
-          {page === "settings" && <SettingsPage initialSection={settingsTarget} role={role} setRole={setRole} environment={environment} setEnvironment={setEnvironment} location={location} setLocation={changeLocation} dense={dense} setDense={setDense} integrationNotifications={integrationNotifications} setIntegrationNotifications={setIntegrationNotifications} releaseNotifications={releaseNotifications} setReleaseNotifications={setReleaseNotifications} timezone={timezone} setTimezone={setTimezone} notify={setToast}/>}
+          {page === "audit" && <AuditLog location={location} currentDate={currentDate} timezone={timezone} notify={setToast}/>}
+          {page === "settings" && <SettingsPage initialSection={settingsTarget} role={role} setRole={setRole} environment={environment} setEnvironment={setEnvironment} location={location} setLocation={changeLocation} dense={dense} setDense={setDense} integrationNotifications={integrationNotifications} setIntegrationNotifications={setIntegrationNotifications} timezone={timezone} setTimezone={setTimezone} notify={setToast}/>}
         </main>
       </div>
 
@@ -224,7 +266,6 @@ export default function GuardrailApp({ initialPage = "command", initialIncident 
       {searchOpen && <CommandPalette onClose={() => setSearchOpen(false)} onGo={(target, incident) => { incident ? openIncident() : go(target); setSearchOpen(false); }} onVehicle={event=>{setSelectedFeed(event);setSearchOpen(false);go("command")}} onLocation={next=>{changeLocation(next);setSearchOpen(false);go("command")}}/>}
       {modal === "policyImport" && <PolicyImport onClose={() => setModal(null)} notify={setToast}/>}
       {modal === "defect" && <DefectModal onClose={() => setModal(null)} notify={setToast}/>}
-      {modal === "approval" && <ApprovalModal onClose={() => setModal(null)} notify={setToast} onRequest={()=>setOperationsApprovalRequested(true)}/>}
       {modal === "blocker" && <BlockerModal onClose={() => setModal(null)}/>}
       {modal === "confirm" && <ConfirmationModal onClose={() => setModal(null)} notify={setToast} onConfirm={()=>setTemporaryEntitlement(true)}/>}
       {modal === "retry" && <ActionConfirmModal kind="retry" onClose={()=>setModal(null)} notify={setToast} onConfirm={()=>setRetryQueued(true)}/>}
@@ -281,25 +322,25 @@ function Status({ value }: { value: ComplianceState | Health | string }) {
   return <span className={`status ${cls}`}><Icon size={12}/>{value}</span>;
 }
 
-function RoleAccessBanner({role,area}:{role:Role;area:"policy"|"simulator"|"incident"|"release"}) {
+function RoleAccessBanner({role,area}:{role:Role;area:"policy"|"simulator"|"incident"}) {
   const messages={
     policy:hasPermission(role,"edit")?"Can edit draft rules; publishing still follows role permissions.":"View-only policy access; editing and analysis controls are locked.",
     simulator:hasPermission(role,"simulate")?"Can run and save deterministic policy simulations.":"Simulation execution is locked for this role.",
-    incident:hasPermission(role,"override")?"Can retry synchronization and approve temporary entitlements.":hasPermission(role,"defect")?"Can create engineering defects; operational overrides require Compliance Admin.":"Can inspect and escalate; consequential actions require another role.",
-    release:hasPermission(role,"approval")?"Can request Operations approval and run release checks.":hasPermission(role,"analyze")?"Can run release checks; approval requests require Product Manager.":"Release controls are view-only for this role."
+    incident:hasPermission(role,"override")?"Can retry synchronization and approve temporary entitlements.":hasPermission(role,"defect")?"Can create engineering defects; operational overrides require Compliance Admin.":"Can inspect and escalate; consequential actions require another role."
   };
   return <div className="role-access-banner"><User size={14}/><span>Viewing as <b>{role}</b></span><i/>{messages[area]}</div>;
 }
 
-function CommandCenter({ location, timezone, environment, onSelect, onNavigate, onIncident, notify }: { location:string; timezone:"America/Chicago (CT)"|"UTC";environment:"Production"|"Sandbox"; onSelect: (e: FeedEvent) => void; onNavigate: (p: Page) => void;onIncident:()=>void; notify:(s:string)=>void }) {
+function CommandCenter({ location, timezone, currentDate, environment, onSelect, onNavigate, onIncident, notify }: { location:string; timezone:TimezonePreference;currentDate:Date|null;environment:"Production"|"Sandbox"; onSelect: (e: FeedEvent) => void; onNavigate: (p: Page) => void;onIncident:()=>void; notify:(s:string)=>void }) {
   const [filter, setFilter] = useState("All outcomes");
   const [refreshedAt,setRefreshedAt]=useState("12:43:00 PM");
   const context=locationProfiles[location]??locationProfiles["LOT C"];
   const scopedEvents=feedEvents.filter(event=>event.location===location);
   const visible = filter === "All outcomes" ? scopedEvents : scopedEvents.filter(e => e.state === filter);
   const displayTime=timezone==="UTC"?"5:43 PM UTC":"12:43 PM CT";
+  const displayDate=formatLongCalendarDate(currentDate,timezone);
   return <div>
-    <PageHeader eyebrow={`Friday · August 7, 2026 · ${displayTime}`} title="Command Center" description={`${location} · ${context.description}`}
+    <PageHeader eyebrow={`${displayDate} · ${displayTime}`} title="Command Center" description={`${location} · ${context.description}`}
       actions={<><span className={`live-indicator ${environment==="Sandbox"?"sandbox-mode":""}`}><Radio size={13}/>{environment==="Sandbox"?"Sandbox replay":"Live"}</span><button className="btn secondary" onClick={()=>{const next=new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",second:"2-digit"});setRefreshedAt(next);notify(`${location} feed refreshed`)}}><RefreshCw size={14}/>Refresh</button></>}/>
     <div className={`scope-feedback ${environment==="Sandbox"?"scope-warning":""}`}><ParkingCircle size={14}/><span><b>Operational scope: {location}</b> · {scopedEvents.length} recent evaluations · refreshed {refreshedAt}{environment==="Sandbox"?" · deterministic sandbox replay; no production actions":""}</span></div>
     <section className="operations-ribbon">
@@ -352,7 +393,7 @@ function CommandCenter({ location, timezone, environment, onSelect, onNavigate, 
           <div className="section-title"><h3>Requires attention</h3><span className="count-badge">3</span></div>
           <button onClick={onIncident}><span className="attention-icon critical"><Network size={15}/></span><span><b>8 reservation sync delays</b><small>SpotHero · 26 min</small></span><ChevronRight size={15}/></button>
           <button onClick={() => onNavigate("simulator")}><span className="attention-icon warning"><TestTube2 size={15}/></span><span><b>2 rule simulation reviews</b><small>Basketball Event v3.2</small></span><ChevronRight size={15}/></button>
-          <button onClick={() => onNavigate("release")}><span className="attention-icon neutral"><FileCheck2 size={15}/></span><span><b>UAT awaiting approval</b><small>Operations · Jordan Ellis</small></span><ChevronRight size={15}/></button>
+          <button onClick={() => onNavigate("policy")}><span className="attention-icon neutral"><SlidersHorizontal size={15}/></span><span><b>Publication checks incomplete</b><small>Policy Studio · 3 blockers</small></span><ChevronRight size={15}/></button>
         </section>:<section className="panel attention-panel all-clear"><div className="section-title"><h3>Requires attention</h3><span className="count-badge">0</span></div><div className="location-clear"><CheckCircle2 size={19}/><b>No {location} issues</b><span>Tenant-wide integration health remains available separately.</span></div><button onClick={()=>onNavigate("integrations")}><span className="attention-icon neutral"><Network size={15}/></span><span><b>View tenant-wide health</b><small>5 connected systems</small></span><ChevronRight size={15}/></button></section>}
       </aside>
     </div>
@@ -452,7 +493,7 @@ const policySections: Record<PolicySectionName, { title: string; description: st
     ruleIds: ["R-112"]
   },
   "Audit & Publishing": {
-    title: "Governance and release controls",
+    title: "Governance and publishing controls",
     description: "Ownership, evidence, approvals, and blockers required before this draft can become active.",
     ruleIds: []
   }
@@ -547,7 +588,7 @@ const policyRuleViews: Record<string, PolicyRuleView> = {
   }
 };
 
-function PolicyStudio({ role, location, initialRule, onModal, notify }: { role: Role; location:string; initialRule:string; onModal: (m: ModalName) => void; notify: (s: string) => void }) {
+function PolicyStudio({ role, location, currentDate, timezone, initialRule, onModal, notify }: { role: Role; location:string; currentDate:Date|null; timezone:TimezonePreference; initialRule:string; onModal: (m: ModalName) => void; notify: (s: string) => void }) {
   const policy = policyProfiles[0];
   const [selectedRule, setSelectedRule] = useState("R-104");
   const [section, setSection] = useState<PolicySectionName>("Permit Rules");
@@ -614,10 +655,10 @@ function PolicyStudio({ role, location, initialRule, onModal, notify }: { role: 
           <div className="publish-readiness"><div><div className="section-kicker">Publication readiness</div><h3>Three blockers prevent production activation.</h3><p>The draft remains safe to edit and simulate. Publishing stays locked until policy quality, UAT, and integration gates pass.</p></div><strong>Blocked</strong></div>
           <div className="governance-gates">{[["Policy quality","11 / 12 checks complete","warning"],["Simulation & UAT","8 / 10 scenarios passed","warning"],["Integration health","INC-2048 active","risk"],["Approval evidence","Compliance review recorded","pass"]].map(([name,detail,tone])=><button key={name} onClick={()=>{if(name==="Policy quality"){setQualityOpen(true);notify("Opened the 12 policy-quality checks")}else if(name==="Simulation & UAT"||name==="Integration health")onModal("blocker");else{setHistoryOpen(true);notify("Opened the profile approval evidence")}}}><span className={`${tone}-dot`}/><p><b>{name}</b><small>{detail}</small></p><ChevronRight size={14}/></button>)}</div>
           <div className="governance-actions"><button className="btn secondary" onClick={()=>setHistoryOpen(!historyOpen)}><History size={14}/>View profile changelog</button><button className="btn primary" disabled={!hasPermission(role,"publish")} onClick={()=>onModal("publish")}><LockKeyhole size={14}/>Review publish blockers</button></div>
-          {historyOpen&&<PolicyHistory profile/>}
+          {historyOpen&&<PolicyHistory currentDate={currentDate} timezone={timezone} profile/>}
         </div> : <>
           <div className="section-rule-strip"><span>Rules in this section</span><div>{sectionView.ruleIds.map(ruleId=>{const rule=policy.rules.find(item=>item.id===ruleId)!;return <button key={ruleId} className={selectedRule===ruleId?"active":""} onClick={()=>chooseRule(ruleId)}><code>{ruleId}</code><b>{rule.credential}</b>{rule.inherited&&<small>Inherited</small>}</button>})}</div></div>
-          {historyOpen&&<PolicyHistory ruleId={selectedRule}/>}
+          {historyOpen&&<PolicyHistory currentDate={currentDate} timezone={timezone} ruleId={selectedRule}/>}
           {ruleView&&selectedRuleData&&<div className="selected-rule">
             <div className="selected-rule-title"><div><span>Editing <code>{selectedRule}</code></span><h3>{ruleView.title}</h3><p>{ruleView.summary}</p></div><span className={draftValues && Object.keys(draftValues).some(key=>key.startsWith(`${selectedRule}:`))?"draft-chip changed":"draft-chip"}>{Object.keys(draftValues).some(key=>key.startsWith(`${selectedRule}:`))?"Unsaved changes":"Draft rule"}</span></div>
             {editingCondition&&<div className="condition-editor">
@@ -648,10 +689,10 @@ function PolicyStudio({ role, location, initialRule, onModal, notify }: { role: 
   </div>;
 }
 
-function PolicyHistory({ruleId,profile=false}:{ruleId?:string;profile?:boolean}) {
+function PolicyHistory({ruleId,currentDate,timezone,profile=false}:{ruleId?:string;currentDate:Date|null;timezone:TimezonePreference;profile?:boolean}) {
   const entries=profile
-    ? [["Today · 11:18 AM","Maya Chen","Clarified external reservation evidence precedence"],["Yesterday · 4:42 PM","Jordan Ellis","Recorded operations review feedback"],["Aug 3 · 9:05 AM","System","Created v3.2 draft from published v3.1"]]
-    : [["Today · 11:18 AM","Maya Chen",`${ruleId} condition wording updated`],["Aug 5 · 3:34 PM","Jordan Ellis","Added operator review note"],["Aug 3 · 9:05 AM","System","Copied from published profile v3.1"]];
+    ? [["Today · 11:18 AM","Maya Chen","Clarified external reservation evidence precedence"],["Yesterday · 4:42 PM","Jordan Ellis","Recorded operations review feedback"],[`${formatShortOffsetDate(currentDate,4,timezone)} · 9:05 AM`,"System","Created v3.2 draft from published v3.1"]]
+    : [["Today · 11:18 AM","Maya Chen",`${ruleId} condition wording updated`],[`${formatShortOffsetDate(currentDate,2,timezone)} · 3:34 PM`,"Jordan Ellis","Added operator review note"],[`${formatShortOffsetDate(currentDate,4,timezone)} · 9:05 AM`,"System","Copied from published profile v3.1"]];
   return <div className="policy-history"><div><span>{profile?"Profile changelog":`${ruleId} change history`}</span><small>Audit evidence is immutable after publish.</small></div>{entries.map(([time,actor,change])=><div key={`${time}-${change}`}><time>{time}</time><b>{actor}</b><p>{change}</p></div>)}</div>;
 }
 
@@ -695,7 +736,7 @@ const scenarios = [
   { id:"D", name:"Entitlement sync failure", plate:"IL · V92 8KL", credential:"SpotHero · external confirmed", window:"Entry 5:31 PM · Evaluate 5:33 PM", result:"Review Required", detail:"Entitlement missing; enforcement held", rules:["R-112","SAFE-02"] }
 ];
 
-function Simulator({ role, location, notify }: { role: Role; location:string; notify:(s:string)=>void }) {
+function Simulator({ role, location, currentDate, timezone, notify }: { role: Role; location:string; currentDate:Date|null; timezone:TimezonePreference; notify:(s:string)=>void }) {
   const [scenario, setScenario] = useState(scenarios[3]);
   const [running, setRunning] = useState(false);
   const [testFilter, setTestFilter] = useState("All");
@@ -703,13 +744,15 @@ function Simulator({ role, location, notify }: { role: Role; location:string; no
   const [scenarioLocation,setScenarioLocation]=useState(location);
   const [evaluationTime,setEvaluationTime]=useState("17:33");
   const [entryTime,setEntryTime]=useState("15:20");
-  const [date,setDate]=useState("2026-08-07");
+  const [date,setDate]=useState("");
+  const [dateEdited,setDateEdited]=useState(false);
   const [credentialSource,setCredentialSource]=useState("SpotHero");
   const [paymentState,setPaymentState]=useState("Paid / confirmed");
   const [evaluated,setEvaluated]=useState(false);
   const [saved,setSaved]=useState(false);
   const [showTests,setShowTests]=useState(false);
   useEffect(()=>{setScenarioLocation(location);setEvaluated(false)},[location]);
+  useEffect(()=>{if(!dateEdited)setDate(formatDateInput(currentDate,timezone))},[currentDate,timezone,dateEdited]);
   const computedResult=!plateInput.trim()?"Review Required":scenario.id==="C"&&paymentState==="Pending"?"Review Required":scenario.id==="C"&&paymentState==="Unpaid"?"Violation":scenarioLocation==="LOT C"?scenario.result:scenario.id==="D"&&scenarioLocation==="NORTH GARAGE"?"Review Required":"Compliant";
   const computedDetail=!plateInput.trim()?"A vehicle identity is required before compliance can be determined.":scenario.id==="C"&&paymentState==="Pending"?"Payment confirmation is pending; enforcement is held.":scenario.id==="C"&&paymentState==="Unpaid"?"The prepaid reservation has no confirmed payment.":scenarioLocation==="LOT C"?scenario.detail:computedResult==="Review Required"?"External confirmation is unresolved at North Garage; enforcement is held.":`${locationProfiles[scenarioLocation]?.profile??"Active location"} does not apply the LOT C event restriction.`;
   const chooseScenario=(next:typeof scenarios[number])=>{
@@ -729,7 +772,7 @@ function Simulator({ role, location, notify }: { role: Role; location:string; no
         <div className="panel-header"><div><h2>Scenario builder</h2><p>Inputs are evaluated against the staged profile.</p></div><span className="sandbox-label">Sandbox</span></div>
         <div className="quick-scenarios">{scenarios.map(s => <button key={s.id} className={scenario.id === s.id ? "active" : ""} onClick={() => chooseScenario(s)}><span>{s.id}</span><b>{s.name}</b><Status value={s.result}/></button>)}</div>
         <div className="form-grid">
-          <label>Location<select value={scenarioLocation} onChange={event=>{setScenarioLocation(event.target.value);setEvaluated(false)}}>{locations.map(item=><option key={item.id}>{item.code}</option>)}</select></label><label>Date<input type="date" value={date} onChange={event=>{setDate(event.target.value);setEvaluated(false)}}/></label>
+          <label>Location<select value={scenarioLocation} onChange={event=>{setScenarioLocation(event.target.value);setEvaluated(false)}}>{locations.map(item=><option key={item.id}>{item.code}</option>)}</select></label><label>Date<input type="date" value={date} onChange={event=>{setDate(event.target.value);setDateEdited(true);setEvaluated(false)}}/></label>
           <label>Evaluation time<input type="time" value={evaluationTime} onChange={event=>{setEvaluationTime(event.target.value);setEvaluated(false)}}/></label><label>Event profile<div className="read-only-field"><b>{locationProfiles[scenarioLocation]?.profile}</b><span>{locationProfiles[scenarioLocation]?.version}</span></div></label>
           <label>License plate<input value={plateInput} onChange={e=>{setPlateInput(e.target.value.toUpperCase());setEvaluated(false)}}/></label><label>Credential source<select value={credentialSource} onChange={event=>{setCredentialSource(event.target.value);setEvaluated(false)}}><option>SpotHero</option><option>Cloud Permits</option><option>Payment Service</option><option>GLIDE Eye LPR</option></select></label>
           <label>Entry time<input type="time" value={entryTime} onChange={event=>{setEntryTime(event.target.value);setEvaluated(false)}}/></label><label>Payment state<select value={paymentState} onChange={event=>{setPaymentState(event.target.value);setEvaluated(false)}}><option>Paid / confirmed</option><option>Pending</option><option>Unpaid</option><option>Not applicable</option></select></label>
@@ -820,7 +863,7 @@ function PipelineLink({label}:{label:string}) {
   return <div className="pipeline-link"><span>{label}</span><i/><ArrowRight size={14}/></div>;
 }
 
-function IncidentWorkspace({ role, retryQueued, temporaryEntitlement, incidentEscalated, onBack, onModal, notify }: { role: Role; retryQueued:boolean;temporaryEntitlement:boolean;incidentEscalated:boolean;onBack:()=>void; onModal:(m:ModalName)=>void; notify:(s:string)=>void }) {
+function IncidentWorkspace({ role, currentDate, timezone, retryQueued, temporaryEntitlement, incidentEscalated, onBack, onModal, notify }: { role: Role; currentDate:Date|null;timezone:TimezonePreference;retryQueued:boolean;temporaryEntitlement:boolean;incidentEscalated:boolean;onBack:()=>void; onModal:(m:ModalName)=>void; notify:(s:string)=>void }) {
   return <div>
     <button className="back-link" onClick={onBack}><ArrowLeft size={15}/>All integrations</button>
     <PageHeader eyebrow="Active incident · INC-2048" title="Reservation entitlement synchronization delays" description="SpotHero → Entitlement Service"
@@ -837,8 +880,8 @@ function IncidentWorkspace({ role, retryQueued, temporaryEntitlement, incidentEs
   "source_id": "SH-208291",
   "vehicle": { "state": "IL", "plate": "V92 8KL" },
   "facility": "LVU-LOT-C",
-  "starts_at": "2026-08-07T17:00:00-05:00",
-  "ends_at": "2026-08-07T21:00:00-05:00",
+  "starts_at": "${formatScenarioDateTime(currentDate,"17:00",timezone)}",
+  "ends_at": "${formatScenarioDateTime(currentDate,"21:00",timezone)}",
   "payment_state": "PAID"
 }`}</pre></div>
       </section>
@@ -868,43 +911,7 @@ function DefectModal({ onClose, notify }: { onClose:()=>void; notify:(s:string)=
   </Modal>;
 }
 
-function ReleaseReadiness({ role, location, onModal, notify, approvalRequested }: { role:Role; location:string; onModal:(m:ModalName)=>void; notify:(s:string)=>void; approvalRequested:boolean }) {
-  const [running,setRunning]=useState(false);
-  const [selectedGate,setSelectedGate]=useState<string|null>(null);
-  const [selectedUat,setSelectedUat]=useState<string|null>(null);
-  const gates=[
-    ["Requirements","12 / 12 complete","Pass","All acceptance criteria mapped"],
-    ["Rule quality","1 open ambiguity","Warning","Reservation precedence before 5:00 PM"],
-    ["Simulation","48 / 50 passed","Warning","2 review-required outcomes"],
-    ["Integrations","4 healthy · 1 degraded","Warning","SpotHero sync incident INC-2048"],
-    ["UAT","8 / 10 passed","Blocked","2 scenarios awaiting resolution"]
-  ];
-  return <div>
-    <PageHeader eyebrow="Release control" title="Basketball Event Rules" description="v3.2 · Target August 15, 2026"
-      actions={<><button className="btn secondary" disabled={!hasPermission(role,"approval")||approvalRequested} title={!hasPermission(role,"approval")?"Requires Product Manager":approvalRequested?"Approval request already sent":""} onClick={()=>onModal("approval")}><Users size={15}/>{approvalRequested?"Approval requested":"Request approval"}</button><button className="btn primary" disabled={running||!hasPermission(role,"analyze")} onClick={()=>{setRunning(true);setTimeout(()=>{setRunning(false);notify("Final checks complete — release remains on hold");},900)}}>{running?<LoaderCircle className="spin" size={15}/>:<Play size={15}/>}Run final checks</button></>}/>
-    <RoleAccessBanner role={role} area="release"/>
-    <div className={`scope-feedback ${location!=="LOT C"?"scope-warning":""}`}><ParkingCircle size={14}/><span><b>This release artifact is scoped to LOT C.</b>{location!=="LOT C"?` Your operational selector is ${location}; release evidence remains attached to its declared location.`:" Operational scope and release scope match."}</span></div>
-    <div className="release-banner"><div><span className="release-state"><OctagonAlert size={15}/>Not ready</span><h2>Release recommendation: <strong>HOLD</strong></h2><p>Two UAT scenarios remain unresolved and SpotHero entitlement synchronization is degraded.</p></div><div><span>Owner</span><b>Akash</b><small>Product Manager</small></div><div><span>Target</span><b>August 15</b><small>8 days remaining</small></div></div>
-    <div className="release-grid">
-      <section className="panel gate-panel"><div className="panel-header"><div><h2>Release gates</h2><p>All blocking gates must pass before production publishing.</p></div><span>3 warnings · 1 blocked</span></div>
-        {gates.map(([name,value,status,detail])=><button className={`gate-row ${selectedGate===name?"selected":""}`} key={name} aria-expanded={selectedGate===name} onClick={()=>setSelectedGate(selectedGate===name?null:name)}><span className={`gate-icon ${status.toLowerCase()}`}>{status==="Pass"?<Check size={15}/>:status==="Blocked"?<X size={15}/>:<AlertTriangle size={15}/>}</span><span><b>{name}</b><small>{detail}</small></span><strong>{value}</strong><Status value={status}/><ChevronRight size={15}/></button>)}
-        {selectedGate&&(()=>{const gate=gates.find(item=>item[0]===selectedGate)!;return <div className="gate-inspector"><div><span>{gate[2]} gate</span><b>{gate[0]} · {gate[1]}</b><p>{gate[3]}. {gate[2]==="Pass"?"Evidence is complete and this gate needs no action.":"This gate must be resolved or explicitly reviewed before publishing."}</p></div>{gate[2]!=="Pass"&&<button className="btn secondary" onClick={()=>onModal("blocker")}>Review blocker <ArrowRight size={13}/></button>}</div>})()}
-      </section>
-      <aside className="panel approvals-panel"><div className="panel-header"><div><h2>Approvals</h2><p>3 of 4 complete</p></div></div>
-        {[["Product","Akash","Approved"],["Compliance","Maya Chen","Approved"],["Operations","Jordan Ellis",approvalRequested?"Requested":"Pending"],["Engineering","Luis Martinez","Approved"]].map(([team,name,status])=><div className="approval-row" key={team}><div className="avatar mini">{name.split(" ").map(n=>n[0]).join("")}</div><span><b>{team}</b><small>{name}</small></span>{status==="Approved"?<span className="approval-ok"><Check size={13}/>Approved</span>:<span className="approval-pending"><Clock3 size={13}/>{status}</span>}</div>)}
-        <button className="btn secondary full" disabled={!hasPermission(role,"approval")||approvalRequested} title={!hasPermission(role,"approval")?"Requires Product Manager":approvalRequested?"Request already sent":""} onClick={()=>onModal("approval")}>{approvalRequested?"Approval requested":"Request Operations approval"}</button>
-      </aside>
-    </div>
-    <section className="panel uat-panel"><div className="panel-header"><div><h2>UAT scenarios</h2><p>Operational acceptance for LOT C event conversion</p></div><span className="muted">Last updated 11:48 AM</span></div>
-      <table className="data-table"><thead><tr><th>Case</th><th>Scenario</th><th>Owner</th><th>Result</th><th>Evidence</th></tr></thead><tbody>
-        {[["UAT-008","Faculty vehicle remains valid after cutoff","Maya Chen","Pass","Trace EVL-4011"],["UAT-009","Aggregator reservation with delayed sync","Jordan Ellis","Blocked","INC-2048"],["UAT-010","Reservation begins before event parking","Jordan Ellis","Blocked","Policy ambiguity"]].map(r=><tr key={r[0]} className={selectedUat===r[0]?"selected":""} onClick={()=>setSelectedUat(selectedUat===r[0]?null:r[0])}><td><code>{r[0]}</code></td><td><b>{r[1]}</b></td><td>{r[2]}</td><td><Status value={r[3]}/></td><td><button className="row-evidence" aria-label={`Open ${r[0]} evidence`} onClick={event=>{event.stopPropagation();setSelectedUat(selectedUat===r[0]?null:r[0])}}>{r[4]}<ChevronRight size={13}/></button></td></tr>)}
-      </tbody></table>
-      {selectedUat&&<div className="uat-detail"><div><span>Selected UAT evidence</span><b>{selectedUat}</b><p>{selectedUat==="UAT-008"?"Passed against trace EVL-4011. Faculty entitlement remained valid after the cutoff.":"This scenario is blocked and its linked operational evidence needs review."}</p></div>{selectedUat!=="UAT-008"&&<button className="btn secondary" onClick={()=>onModal("blocker")}>Open linked blocker</button>}</div>}
-    </section>
-  </div>;
-}
-
-function AuditLog({location,notify}:{location:string;notify:(s:string)=>void}) {
+function AuditLog({location,currentDate,timezone,notify}:{location:string;currentDate:Date|null;timezone:TimezonePreference;notify:(s:string)=>void}) {
   const [query,setQuery]=useState(""); const [type,setType]=useState("All events"); const [auditLocation,setAuditLocation]=useState(location); const [expanded,setExpanded]=useState<string|null>("aud-885");
   const [moreOpen,setMoreOpen]=useState(false);const [actor,setActor]=useState("All actors");const [source,setSource]=useState("All sources");
   useEffect(()=>setAuditLocation(location),[location]);
@@ -921,7 +928,7 @@ function AuditLog({location,notify}:{location:string;notify:(s:string)=>void}) {
     <section className="panel audit-panel">
       <div className="audit-filters"><label className="audit-search"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search object, actor, request ID…"/></label>
         <label><span>Location</span><select value={auditLocation} onChange={e=>setAuditLocation(e.target.value)}><option>All locations</option><option>LOT C</option><option>NORTH GARAGE</option><option>HEALTH SCIENCES DECK</option></select></label><label><span>Event type</span><select value={type} onChange={e=>setType(e.target.value)}><option>All events</option><option>Reservation</option><option>Validation</option><option>Entitlement</option><option>Error</option><option>Compliance</option><option>Override</option></select></label>
-        <div className="static-filter"><span>Date</span><b>August 7, 2026</b></div><button className={`btn ghost ${moreOpen?"active":""}`} aria-expanded={moreOpen} onClick={()=>setMoreOpen(!moreOpen)}><SlidersHorizontal size={15}/>{moreOpen?"Hide filters":"More filters"}</button>
+        <div className="static-filter"><span>Date</span><b>{formatLongCalendarDate(currentDate,timezone).replace(/^.* · /,"")}</b></div><button className={`btn ghost ${moreOpen?"active":""}`} aria-expanded={moreOpen} onClick={()=>setMoreOpen(!moreOpen)}><SlidersHorizontal size={15}/>{moreOpen?"Hide filters":"More filters"}</button>
       </div>
       {moreOpen&&<div className="audit-more-filters"><label><span>Actor</span><select value={actor} onChange={event=>setActor(event.target.value)}><option>All actors</option>{Array.from(new Set(auditEvents.map(event=>event.actor))).map(value=><option key={value}>{value}</option>)}</select></label><label><span>Source</span><select value={source} onChange={event=>setSource(event.target.value)}><option>All sources</option>{Array.from(new Set(auditEvents.map(event=>event.source))).map(value=><option key={value}>{value}</option>)}</select></label><button className="btn ghost" onClick={()=>{setQuery("");setType("All events");setAuditLocation(location);setActor("All actors");setSource("All sources")}}>Reset filters</button></div>}
       <div className="audit-story"><div className="story-head"><span>Trace story</span><b>Reservation SH-208291 → Vehicle V92 8KL</b><small>7 events · 2 services · 1 human action</small></div>
@@ -935,12 +942,12 @@ function AuditLog({location,notify}:{location:string;notify:(s:string)=>void}) {
   </div>;
 }
 
-function SettingsPage({ initialSection, role, setRole, environment, setEnvironment, location, setLocation, dense, setDense, integrationNotifications, setIntegrationNotifications, releaseNotifications, setReleaseNotifications, timezone, setTimezone, notify }: {
+function SettingsPage({ initialSection, role, setRole, environment, setEnvironment, location, setLocation, dense, setDense, integrationNotifications, setIntegrationNotifications, timezone, setTimezone, notify }: {
   initialSection:"workspace"|"notifications"|"access";
   role: Role; setRole:(role:Role)=>void; environment:"Production"|"Sandbox";
   setEnvironment:(value:"Production"|"Sandbox")=>void; location:string; setLocation:(value:string)=>void;
   dense:boolean;setDense:(value:boolean)=>void;integrationNotifications:boolean;setIntegrationNotifications:(value:boolean)=>void;
-  releaseNotifications:boolean;setReleaseNotifications:(value:boolean)=>void;timezone:"America/Chicago (CT)"|"UTC";setTimezone:(value:"America/Chicago (CT)"|"UTC")=>void;notify:(s:string)=>void;
+  timezone:"America/Chicago (CT)"|"UTC";setTimezone:(value:"America/Chicago (CT)"|"UTC")=>void;notify:(s:string)=>void;
 }) {
   const [activeSection,setActiveSection]=useState<"workspace"|"notifications"|"access">(initialSection);
   const [saved,setSaved]=useState(false);
@@ -950,7 +957,7 @@ function SettingsPage({ initialSection, role, setRole, environment, setEnvironme
   const save=()=>{
     localStorage.setItem("guardrail-role",role);localStorage.setItem("guardrail-environment",environment);localStorage.setItem("guardrail-location",location);
     localStorage.setItem("guardrail-density",dense?"compact":"comfortable");localStorage.setItem("guardrail-notify-integrations",String(integrationNotifications));
-    localStorage.setItem("guardrail-notify-release",String(releaseNotifications));localStorage.setItem("guardrail-timezone",timezone);
+    localStorage.setItem("guardrail-timezone",timezone);
     setSaved(true);notify("Workspace preferences saved to this browser");
   };
   return <div className="settings-page">
@@ -976,14 +983,13 @@ function SettingsPage({ initialSection, role, setRole, environment, setEnvironme
         <section className="panel settings-section" id="notifications">
           <div className="settings-heading"><div><h2>Operational notifications</h2><p>Control the demo alerts shown in the app shell.</p></div><Bell size={19}/></div>
           <div className="settings-toggle"><div><b>Integration incidents</b><p>Alert when a connected system degrades or fails.</p></div><button role="switch" aria-label="Integration incident notifications" aria-checked={integrationNotifications} className={integrationNotifications?"toggle on":"toggle"} onClick={()=>update(setIntegrationNotifications,!integrationNotifications)}><span/></button></div>
-          <div className="settings-toggle"><div><b>Release gate changes</b><p>Alert when UAT, approval, or rule-quality state changes.</p></div><button role="switch" aria-label="Release gate change notifications" aria-checked={releaseNotifications} className={releaseNotifications?"toggle on":"toggle"} onClick={()=>update(setReleaseNotifications,!releaseNotifications)}><span/></button></div>
         </section>
         <section className="panel settings-section" id="access">
           <div className="settings-heading"><div><h2>Access preview</h2><p>Switch roles to demonstrate permission boundaries.</p></div><Users size={19}/></div>
           <label className="role-setting">Current demo role<select value={role} onChange={e=>update(setRole,e.target.value as Role)}>{Object.keys(rolePermissions).map(r=><option key={r}>{r}</option>)}</select><small>Changing role immediately updates action permissions throughout the product.</small></label>
           <div className="permission-matrix">
             <div><span>Capability</span><b>Current access</b></div>
-            {[["Edit policy drafts","edit"],["Run simulations","simulate"],["Manage release approvals","approval"],["Approve temporary entitlement","override"],["Publish production policy","publish"]].map(([label,permission])=><div key={label}><span>{label}</span>{hasPermission(role,permission)?<b className="allowed"><Check size={13}/>Allowed</b>:<b className="restricted"><LockKeyhole size={13}/>Requires another role</b>}</div>)}
+            {[["Edit policy drafts","edit"],["Run simulations","simulate"],["Approve temporary entitlement","override"],["Publish production policy","publish"]].map(([label,permission])=><div key={label}><span>{label}</span>{hasPermission(role,permission)?<b className="allowed"><Check size={13}/>Allowed</b>:<b className="restricted"><LockKeyhole size={13}/>Requires another role</b>}</div>)}
           </div>
         </section>
       </div>
@@ -995,7 +1001,7 @@ function About() {
   return <div className="about-page"><PageHeader eyebrow="Product concept" title="GLIDE Guardrail" description="Compliance & Integration Operations Studio"/>
     <div className="about-hero panel"><div className="about-mark"><ShieldCheck size={31}/></div><div><span>Independent product exploration</span><h2>A traceable operations layer for parking compliance.</h2><p>Guardrail explores how product, compliance, operations and engineering teams could configure, validate and observe interconnected parking workflows—without obscuring consequential decisions behind automation.</p></div></div>
     <div className="about-grid"><section className="panel"><div className="section-kicker">The problem</div><h3>One parking decision depends on many systems.</h3><p>Parking platforms coordinate permits, payments, reservations, LPR systems and location-specific compliance rules. A failure or ambiguous requirement can create incorrect enforcement, lost revenue or operational work.</p><div className="mini-flow"><span>LPR event</span><ArrowRight size={13}/><span>Entitlement</span><ArrowRight size={13}/><span>Policy</span><ArrowRight size={13}/><span>Decision</span></div></section>
-      <section className="panel"><div className="section-kicker">The concept</div><h3>Configure, prove and observe.</h3><p>Guardrail brings policy design, pre-publish simulation, integration reliability, incident investigation and release evidence into one explainable workspace.</p></section></div>
+      <section className="panel"><div className="section-kicker">The concept</div><h3>Configure, prove and observe.</h3><p>Guardrail brings policy design, pre-publish simulation, integration reliability, incident investigation and publication evidence into one explainable workspace.</p></section></div>
     <section className="panel principles"><div className="section-kicker">Product principles</div><div>{[["Layers3","Configurable by tenant","Reusable profiles adapt to location operations."],["HelpCircle","Explainable by default","Every decision shows the inputs and rules involved."],["Users","Human-controlled automation","AI advises; accountable people approve."],["ShieldCheck","Safe failure states","Uncertain entitlement becomes review—not violation."],["GitBranch","End-to-end traceability","Move from vehicle to audit evidence without losing context."]].map(([icon,title,text],i)=>{const I=[Layers3,HelpCircle,Users,ShieldCheck,GitBranch][i];return <article key={title}><I size={19}/><b>{title}</b><p>{text}</p></article>})}</div></section>
     <div className="disclaimer"><Info size={15}/><span><b>Independent product concept.</b> Not affiliated with or endorsed by Premium Parking or GLIDEPARCS. Built as an independent product exploration.</span></div>
   </div>;
@@ -1026,15 +1032,8 @@ function CommandPalette({ onClose,onGo,onVehicle,onLocation }: { onClose:()=>voi
   </div></div>;
 }
 
-function ApprovalModal({onClose,notify,onRequest}:{onClose:()=>void;notify:(s:string)=>void;onRequest:()=>void}) {
-  return <Modal title="Request Operations approval" subtitle="Basketball Event Rules v3.2" onClose={onClose}><div className="approval-request">
-    <div className="reviewer-card"><div className="avatar">JE</div><div><span>Reviewer</span><b>Jordan Ellis</b><small>Site Administrator · Lakeview University</small></div><CheckCircle2 size={17}/></div>
-    <label className="field-label">Message<textarea rows={4} defaultValue="Please review the two remaining UAT scenarios and the active enforcement hold before approving the August 15 release."/></label>
-    <div className="warning-box"><AlertTriangle size={16}/><p>Requesting approval does not bypass blocked release gates.</p></div></div>
-    <div className="modal-footer"><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" onClick={()=>{onRequest();notify("Approval request sent to Jordan Ellis");onClose();}}>Send request</button></div></Modal>;
-}
 function BlockerModal({onClose}:{onClose:()=>void}) {
-  return <Modal title="Release blocker" subtitle="UAT-009 · Aggregator reservation with delayed sync" onClose={onClose}><div className="blocker-detail"><Status value="Blocked"/><h3>SpotHero entitlement is not available to the compliance engine.</h3><p>The expected fail-safe behavior is working: the vehicle remains in Review Required and enforcement is held. Operations approval is blocked until the integration incident is resolved or a documented contingency is accepted.</p><dl><div><dt>Related incident</dt><dd>INC-2048</dd></div><div><dt>Policy rule</dt><dd>R-112</dd></div><div><dt>Evaluation</dt><dd>EVL-4107</dd></div><div><dt>Owner</dt><dd>Jordan Ellis</dd></div></dl></div><div className="modal-footer"><button className="btn secondary" onClick={onClose}>Close</button></div></Modal>;
+  return <Modal title="Publication blocker" subtitle="Aggregator reservation with delayed sync" onClose={onClose}><div className="blocker-detail"><Status value="Blocked"/><h3>SpotHero entitlement is not available to the compliance engine.</h3><p>The expected fail-safe behavior is working: the vehicle remains in Review Required and enforcement is held. Policy publication remains blocked until the integration incident is resolved or a documented contingency is accepted.</p><dl><div><dt>Related incident</dt><dd>INC-2048</dd></div><div><dt>Policy rule</dt><dd>R-112</dd></div><div><dt>Evaluation</dt><dd>EVL-4107</dd></div><div><dt>Owner</dt><dd>Jordan Ellis</dd></div></dl></div><div className="modal-footer"><button className="btn secondary" onClick={onClose}>Close</button></div></Modal>;
 }
 function ConfirmationModal({onClose,notify,onConfirm}:{onClose:()=>void;notify:(s:string)=>void;onConfirm:()=>void}) {
   const [note,setNote]=useState("");

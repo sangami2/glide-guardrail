@@ -45,7 +45,7 @@ The workflow produces:
 ## Product areas
 
 - **Overview** — active anomalies, investigation posture, and connected-source health.
-- **Incidents** — a filterable queue with nine authored failure scenarios and deterministic incident generation.
+- **Incidents** — a filterable queue with nine authored failure scenarios ready for review.
 - **Incident Workspace** — identity resolution, raw evidence, chronological reconstruction, staged investigation, citations, remediation, follow-up questions, and report export.
 - **Parking Policy** — the governed, searchable policy source supplied to the investigator.
 - **System Configuration** — read-only production settings with anomaly inspection.
@@ -132,7 +132,7 @@ npm run test:e2e
 npm run build
 ```
 
-The automated suite covers data integrity, stable operational timestamps, evidence and citation validity, classification diversity, API behavior, incident generation, staged investigation, state persistence and reset, policy navigation, report export, filters, deep links, keyboard behavior, responsive layouts, interaction geometry, and accessibility scans.
+The automated suite covers data integrity, stable operational timestamps, evidence and citation validity, classification diversity, API behavior, queue navigation, staged investigation, state persistence and reset, policy navigation, report export, filters, deep links, keyboard behavior, responsive layouts, interaction geometry, and accessibility scans.
 
 ## Recommended demo flow
 

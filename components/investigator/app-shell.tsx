@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Activity, Bell, BookOpenText, Braces, ChevronRight, CircleDot, FileSearch, Gauge, Menu, Plus, RotateCcw, Search, Settings2, X } from "lucide-react";
+import { Activity, Bell, BookOpenText, Braces, ChevronRight, CircleDot, FileSearch, Gauge, Menu, RotateCcw, Search, Settings2, X } from "lucide-react";
 import { incidents } from "@/lib/incidents";
 import OverviewPage from "./overview-page";
 import IncidentsPage from "./incidents-page";
@@ -31,14 +31,6 @@ export default function InvestigatorApp({initialView,incidentId}:{initialView:In
   const [notice,setNotice]=useState(2);
   const [toast,setToast]=useState("");
   useEffect(()=>setMobileOpen(false),[pathname]);
-  const generate=()=>{
-    const key="glide-investigator-generation-index";
-    const stored=Number.parseInt(localStorage.getItem(key)||"0",10);
-    const index=Number.isFinite(stored)?stored%incidents.length:0;
-    localStorage.setItem(key,String(index+1));
-    router.push(`/app/incidents/${incidents[index].id}?generated=1`);
-    setToast(`${incidents[index].id} generated with linked system evidence`);
-  };
   const resetDemo=()=>{
     for(let index=localStorage.length-1;index>=0;index--){const key=localStorage.key(index);if(key?.startsWith("glide-investigator-"))localStorage.removeItem(key)}
     window.dispatchEvent(new Event("glide-investigator-reset"));setToast("Demo reset — saved investigations and reports cleared");
@@ -60,11 +52,10 @@ export default function InvestigatorApp({initialView,incidentId}:{initialView:In
           <button className="icon-button notification-button" aria-label="Notifications" onClick={()=>{setNotice(0);setToast("Notifications marked as read")}}><Bell size={18}/>{notice>0&&<i>{notice}</i>}</button>
           <Link className="creator-chip" href="/about" aria-label="About Akash Sangami"><span>AS</span><span><b>Akash Sangami</b><small>Product concept</small></span></Link>
           <button className="demo-reset-button" onClick={resetDemo} aria-label="Reset demo"><RotateCcw size={15}/><span>Reset demo</span></button>
-          <button className="generate-button" onClick={generate}><Plus size={16}/>Generate Incident</button>
         </div>
       </header>
       <main className="product-main">
-        {initialView==="overview"&&<OverviewPage onGenerate={generate}/>} 
+        {initialView==="overview"&&<OverviewPage/>}
         {initialView==="incidents"&&<IncidentsPage/>}
         {initialView==="incident"&&incidentId&&<IncidentWorkspace incidentId={incidentId} notify={setToast}/>}
         {initialView==="policy"&&<PolicyPage/>}

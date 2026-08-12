@@ -83,3 +83,23 @@ test("the GLIDE brand uses the correlation mark instead of a placeholder letter"
   await expect(mark.locator("circle")).toHaveCount(1);
   expect(await mark.evaluate(element=>getComputedStyle(element,"::before").content)).toBe("none");
 });
+
+test("source records use one consistent, neutrally styled log icon",async({page})=>{
+  await page.goto("/app/incidents/INC-2026-0042");
+  const logIcons=page.locator(".record-grid .log-source-icon svg");
+  await expect(logIcons).toHaveCount(10);
+  const paths=await logIcons.evaluateAll(icons=>icons.map(icon=>icon.innerHTML));
+  expect(new Set(paths).size).toBe(1);
+  const styles=await page.locator(".record-grid .log-source-icon").evaluateAll(items=>items.map(element=>{const style=getComputedStyle(element);return `${style.color}|${style.backgroundColor}`}));
+  expect(new Set(styles).size).toBe(1);
+  await page.locator(".record-grid>button").first().click();
+  const close=page.getByRole("button",{name:"Close",exact:true});
+  const geometry=await close.evaluate(element=>{const button=element.getBoundingClientRect();const icon=element.querySelector("svg")!.getBoundingClientRect();return {buttonWidth:button.width,buttonHeight:button.height,iconWidth:icon.width,iconHeight:icon.height}});
+  expect(geometry.buttonWidth).toBeGreaterThanOrEqual(40);expect(geometry.buttonHeight).toBeGreaterThanOrEqual(40);expect(geometry.iconWidth).toBeGreaterThanOrEqual(20);expect(geometry.iconHeight).toBeGreaterThanOrEqual(20);
+});
+
+test("the evidence view has one clear investigation entry point",async({page})=>{
+  await page.goto("/app/incidents/INC-2026-0042");
+  await expect(page.getByText("Evidence package is ready")).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Investigate with AI"})).toHaveCount(1);
+});

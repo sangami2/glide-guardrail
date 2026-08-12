@@ -38,9 +38,20 @@ test("topbar notifications, search selection, and toast dismissal complete clean
   await expect(page).toHaveURL(/INC-2026-0042/);expect(errors).toEqual([]);
 });
 
-test("Generate Incident creates the designed grace-period case with linked evidence",async({page})=>{
-  const errors=monitorConsole(page);await page.addInitScript(()=>localStorage.removeItem("glide-investigator-generation-index"));await page.goto("/app");
-  await page.getByRole("button",{name:"Generate Incident"}).first().click();
+test("the overview recommends the designed grace-period case without fabricating a new incident",async({page})=>{
+  const errors=monitorConsole(page);await page.goto("/app");
+  await expect(page.getByRole("button",{name:"Generate Incident"})).toHaveCount(0);
+  await expect(page.locator(".metric-strip article")).toHaveCount(3);
+  await expect(page.getByText("Typical review time",{exact:true})).toHaveCount(0);
+  await expect(page.getByText("Incidents today",{exact:true})).toHaveCount(0);
+  await expect(page.getByText("Violations generated",{exact:true})).toHaveCount(0);
+  await expect(page.locator(".incident-list .incident-marker.cause-blue")).toHaveCount(3);
+  await expect(page.locator(".incident-list .incident-marker.cause-amber")).toHaveCount(1);
+  await expect(page.locator(".incident-list .incident-marker.cause-red")).toHaveCount(1);
+  const suggestedCase=page.getByRole("link",{name:/Student parked in Faculty Lot F3/});
+  await expect(suggestedCase.getByText("Suggested",{exact:true})).toBeVisible();
+  await expect(page.locator(".investigator-callout")).toHaveCount(0);
+  await page.getByRole("link",{name:/Review priority case/}).click();
   await expect(page).toHaveURL(/INC-2026-0042/);await expect(page.getByRole("heading",{name:"Student parked in a faculty lot and didn’t get a violation"})).toBeVisible();
   await expect(page.getByText("Repeated short stays in a faculty-only lot",{exact:true})).toHaveCount(0);
   await expect(page.getByText("Student permit · faculty lot · no violation generated")).toBeVisible();
@@ -94,7 +105,7 @@ test("completed investigations and reports persist until the demo is reset",asyn
   await page.getByRole("button",{name:/Open generated report/}).click();
   await expect(page.getByText("Generated remediation report")).toBeVisible();
   await page.getByRole("link",{name:/Overview/}).click();
-  await page.getByRole("link",{name:"Open INC-2026-0042"}).click();
+  await page.getByRole("link",{name:/Student parked in Faculty Lot F3/}).click();
   await expect(page.getByText("Generated remediation report")).toBeVisible();
   await page.getByRole("button",{name:"Reset demo"}).click();
   await expect(page).toHaveURL(/INC-2026-0042/);

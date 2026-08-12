@@ -1,5 +1,5 @@
-import GuardrailApp from "@/components/guardrail-app";
+import InvestigatorApp from "@/components/investigator/app-shell";
 
-export default function CommandCenterPage() {
-  return <GuardrailApp initialPage="command" />;
+export default function OverviewRoute() {
+  return <InvestigatorApp initialView="overview" />;
 }

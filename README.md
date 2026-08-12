@@ -1,100 +1,115 @@
-# GLIDE Guardrail
+# GLIDE Investigator
 
-**Compliance & Integration Operations Studio — independent product concept**
+**AI Parking Incident Investigator — independent product concept**
 
-GLIDE Guardrail explores a traceable operations layer for parking compliance. The repository includes a public product narrative, a functional enterprise operations prototype, and an authored case study.
+GLIDE Investigator reconstructs parking incidents across LPR observations, sessions, permits, enforcement, violations, payments, configuration, integrations, and tenant policy. It identifies the most likely failure class, cites the evidence supporting that conclusion, and prepares an actionable remediation or defect report.
 
-> Independent product concept. Not affiliated with or endorsed by Premium Parking or GLIDEPARCS.
-
-## Product overview
-
-A parking compliance decision sits at the end of a connected chain:
-
-`LPR event → vehicle → session or entitlement → location policy → compliance evaluation → enforcement hold/action → audit record`
-
-Aggregator reservations, payments, permits, and facility systems can all contribute evidence. Guardrail makes that chain visible and reviewable through connected public and product experiences:
-
-- **Landing page** — product thesis, operating reality, failure mode, principles, and an interactive operations preview
-- **Case study** — problem framing, target users, product bets, tradeoffs, proposed metrics, and next validation questions
-- **Command Center** — live compliance feed, current event profile, system health, and items requiring attention
-- **Policy Studio** — structured, readable rules plus AI-assisted policy intake and ambiguity detection
-- **Simulator** — representative scenarios, deterministic evaluation traces, and a pre-publish test suite
-- **Integrations** — service health, system flow, incident traces, payload evidence, and defect generation
-- **Audit Log** — an expandable operational story from reservation through system and human decisions
-- **Settings** — persisted workspace defaults, notification preferences, and role/access preview
+> This is an independent portfolio concept by Akash Sangami. It is not affiliated with or endorsed by Premium Parking, GLIDEPARCS, Anthropic, Northbridge University, or any parking-system provider. All operational data is fictional.
 
 ## Problem
 
-Parking operations coordinate permits, payments, reservations, LPR hardware, local schedules, and location-specific policy. A failure or unclear requirement can make a legitimate customer appear non-compliant, create incorrect enforcement, lose revenue, or generate costly support and reconciliation work.
+Parking operators frequently investigate an anomaly by opening several disconnected systems and manually comparing timestamps, vehicle identity, entitlement, lot configuration, payment state, enforcement output, and written policy. Finding the logs is only the beginning. The operator still needs to determine whether the cause is:
 
-Most individual systems can show their own state. The harder product problem is establishing whether the complete decision chain is trustworthy—and explaining what happened when it is not.
+- a policy gap;
+- incorrect parking-system configuration;
+- a software defect;
+- an integration or payment delay;
+- an LPR or hardware issue;
+- a permit/account mismatch;
+- expected system behavior; or
+- insufficient evidence.
 
-## Personas
+Treating every unexpected outcome as a software bug wastes triage time and obscures the actual operational decision.
 
-- **Product Manager** — requirement clarity, edge cases, acceptance criteria, system health, and publication readiness
-- **Compliance Operations Manager** — policy configuration, exceptions, decision explanation, and enforcement traceability
-- **Integration / Engineering Lead** — reliability, latency, retries, failed payloads, and reproducible defect context
-- **Site / Campus Administrator** — location rules, event profiles, operating hours, permits, and UAT
+## Solution
 
-The in-product role switcher demonstrates RBAC for Product Manager, Compliance Admin, Site Admin, and Viewer roles. Consequential actions are visibly unavailable when the selected role lacks permission.
+The prototype provides five focused product areas:
 
-## Main workflows
+- **Overview** — active anomalies, investigation posture, and source health.
+- **Incidents** — a filterable investigation queue and deterministic incident generation.
+- **Incident Workspace** — raw evidence, chronological reconstruction, staged AI investigation, validated policy citations, remediation, follow-up questions, and report export.
+- **Parking Policy** — the governed, searchable policy document supplied to the investigator.
+- **System Configuration** — read-only production settings and anomaly inspection.
+- **Cross-system Logs** — manual source-record exploration across every simulated system.
 
-1. Observe a live vehicle evaluation and open its contextual decision drawer.
-2. Trace the inputs, policy version, rule ID, and fail-safe behavior behind that outcome.
-3. Import human-written event policy, extract explicit requirements, and review unresolved ambiguity.
-4. Simulate student, faculty, and aggregator scenarios before publishing.
-5. Investigate the degraded SpotHero synchronization path and inspect a reservation event trace.
-6. Generate a reviewable engineering defect with operational acceptance criteria.
-7. Inspect publication blockers and approval evidence in Policy Studio.
-8. Follow the full audit story from reservation receipt to a temporary, human-approved entitlement.
+The primary demo case follows a student vehicle that repeatedly leaves a faculty-only lot before its 15-minute grace period expires. The investigation correctly concludes that enforcement is following the current configuration and that the primary cause is a policy/configuration loophole—not automatically a software defect.
 
-## Product decisions
+## Investigation architecture
 
-### Review Required is a deliberate state
+```text
+Incident intake
+      ↓
+Timeline reconstruction
+      ↓
+Identity & entitlement analysis
+      ↓
+Policy clause evaluation
+      ↓
+Configuration comparison
+      ↓
+Integration / system integrity checks
+      ↓
+Failure classification
+      ↓
+Remediation planning
+      ↓
+Validated report generation
+```
 
-When an external reservation is confirmed but the internal entitlement has not synchronized, absence of internal state is not evidence of a violation. Guardrail uses **Review Required**, holds enforcement, and directs the condition to an operator.
+The UI displays the task performed, evidence found, stage result, and confidence. It does not display or claim to expose private model chain-of-thought.
 
-This is a fail-safe product choice:
+## Data architecture
 
-- It protects a parker when reliable external evidence exists.
-- It distinguishes policy violations from system uncertainty.
-- It gives operations a measurable queue rather than hiding failures.
-- It preserves the evidence needed to resolve and audit the decision.
+The local prototype contains one fictional tenant: **Northbridge University Parking**. Centralized, typed datasets model:
 
-### Explainability before efficiency
+```text
+tenant → lots → vehicles → permits
+                    ↓
+LPR events → parking sessions → enforcement decisions → violations
+                    ↓
+payments → integration events → configuration → policy clauses
+```
 
-Every compliance result exposes the source event, credential, policy profile, rule ID, timing, and reason. The app never treats a status badge as a sufficient explanation.
+Nine designed incident templates cover policy gaps, configuration mismatches, integration delays, LPR ambiguity, payment races, a demonstrated software defect, expected behavior, and insufficient evidence. IDs and timestamps are cross-linked and validated by tests.
 
-### Configuration over customer-specific code
+## Claude integration
 
-Rules are modeled as tenant- and location-scoped profiles. Event variants can inherit reusable rules while preserving version and publishing history.
+The browser never receives the Anthropic API key. The client calls `POST /api/investigate`; the Next.js route handler builds the evidence package and calls Claude from the server.
 
-## AI and human-in-the-loop philosophy
+Claude receives:
 
-AI in this concept can extract explicit statements, identify ambiguity, summarize evidence, classify likely failure points, and draft artifacts. It cannot publish production policy, issue or override a violation, honor a reservation, resolve an incident, or bypass a publication safeguard.
+1. incident metadata and timeline;
+2. source evidence records;
+3. vehicle and permit context;
+4. relevant system configuration;
+5. the complete Northbridge policy; and
+6. instructions to submit a structured investigation result.
 
-Suggestions remain labeled and reviewable. Consequential actions require an authorized person, an explicit confirmation, a reason, and an audit event.
+The server validates the response with Zod. Evidence IDs must exist in the incident package and policy citations must resolve to real clauses before the result can reach the UI. Invalid references trigger one constrained repair attempt; failures return a visible error state rather than fabricated output.
 
-The demo uses deterministic local behavior rather than an external model API, so the interview flow remains reliable.
+Configure real Claude mode in `.env.local`:
 
-## Technical architecture
+```text
+DEMO_MODE=false
+ANTHROPIC_API_KEY=your_server_side_key
+ANTHROPIC_MODEL=claude-sonnet-4-5
+```
 
-- Next.js App Router
-- React and TypeScript
-- A typed domain and deterministic mock-data layer under `lib/`
-- Lucide icons
-- Native SVG for the compact compliance outcome chart
-- CSS design system purpose-built for a dense operations interface
-- Client-side interaction state and `localStorage` for role, environment, and location preferences
-- Node’s built-in test runner for critical compliance and RBAC behavior
-- No backend or special deployment infrastructure
+`ANTHROPIC_API_KEY` is intentionally not prefixed with `NEXT_PUBLIC_`.
 
-The product uses one coherent fictional tenant—Lakeview University in Chicago—and stable identifiers across vehicles, reservations, policies, incidents, evaluations, requests, and audit events.
+## Demo mode
+
+The app defaults to deterministic demo mode and does not need credentials:
+
+```text
+DEMO_MODE=true
+```
+
+Demo investigations use the same `InvestigationResult` type, Zod schema, evidence validation, citation validation, UI, report generator, and API boundary as Claude mode. Random incident generation rotates through authored scenarios with coherent root causes instead of generating meaningless values.
 
 ## Running locally
 
-Requirements: Node.js 20 or later.
+Requirements: Node.js 20 or newer.
 
 ```bash
 npm install
@@ -105,38 +120,40 @@ Open [http://localhost:3000](http://localhost:3000).
 
 Primary routes:
 
-- `/` — public landing page
-- `/app` — live product
-- `/app/policies`, `/app/simulator`, `/app/integrations`, `/app/audit`
+- `/` — project landing page
 - `/case-study` — product case study
-- `/about` — creator contact and independent-concept context
+- `/app` — operations overview
+- `/app/incidents` — incident queue
+- `/app/incidents/INC-2026-0042` — primary grace-period investigation
+- `/app/policy` — Northbridge parking policy
+- `/app/configuration` — production configuration snapshot
+- `/app/logs` — cross-system evidence explorer
 
-To verify the production build:
-
-```bash
-npm run build
-npm start
-```
-
-Run the critical domain tests:
+## Quality checks
 
 ```bash
+npm run lint
 npm test
+npm run test:e2e
+npm run build
 ```
 
-## Demo tips
+The automated checks cover data integrity, timestamp ordering, evidence and citation validity, classification diversity, demo API behavior, incident generation, staged investigation, policy citation navigation, report export, filters, deep links, responsive layouts, and WCAG A/AA scans.
 
-- Press `Cmd + K` or `Ctrl + K` and search `V92 8KL`, `SH-208291`, or `INC-2048`.
-- Switch to **Compliance Admin** to enable temporary-entitlement and policy-publishing actions.
-- Switch to **Viewer** to demonstrate read-only permissions.
-- In Simulator, choose scenario D to show why uncertain integration state becomes Review Required.
-- Open SpotHero from Integrations to reach the incident workspace and defect generator.
+## Demo path
+
+1. Launch the prototype from the landing page.
+2. Click **Generate Incident**.
+3. Inspect ARK 4821's repeated entry and exit evidence.
+4. Click **Investigate with AI**.
+5. Watch each bounded investigation stage complete.
+6. Review the policy/configuration-gap classification.
+7. Open `POL-4.2` and verify the source clause.
+8. Review the rolling-grace recommendation.
+9. Open the generated report and export it.
+10. Ask why the case was not classified as an engineering bug.
 
 ## Contact
 
 - [Akash Sangami on LinkedIn](https://www.linkedin.com/in/akashsangami)
 - [akashsangami@gmail.com](mailto:akashsangami@gmail.com)
-
-## Disclaimer
-
-GLIDE Guardrail is an independent product exploration inspired by the general challenges of parking operations. It does not copy or represent proprietary product screens, data, assets, or internal workflows. It is not affiliated with or endorsed by Premium Parking or GLIDEPARCS.

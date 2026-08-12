@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import { CaseStudyPage } from "@/components/public-site";
 
 export const metadata: Metadata = {
-  title: "GLIDE Guardrail Case Study | Akash Sangami",
-  description: "Designing a safer operating layer for explainable parking compliance.",
+  title: "GLIDE Investigator Case Study | Akash Sangami",
+  description: "Designing an evidence-constrained AI investigator for parking operations.",
   openGraph: {
-    title: "GLIDE Guardrail Case Study | Akash Sangami",
-    description: "A functional enterprise product concept for policy configuration, compliance simulation, integration reliability, and operational traceability.",
+    title: "GLIDE Investigator Case Study | Akash Sangami",
+    description: "A functional enterprise concept for agentic incident investigation across parking systems, configuration, and policy.",
     type: "article"
   }
 };

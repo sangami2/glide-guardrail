@@ -1,194 +1,151 @@
 import { expect, test, type Page } from "@playwright/test";
 
-function monitorConsole(page: Page) {
-  const errors: string[] = [];
-  page.on("console", message => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  page.on("pageerror", error => errors.push(error.message));
-  return errors;
-}
+function monitorConsole(page:Page){const errors:string[]=[];page.on("console",message=>{if(message.type()==="error")errors.push(message.text())});page.on("pageerror",error=>errors.push(error.message));return errors}
 
-function currentChicagoDate() {
-  const now = new Date();
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Chicago", weekday: "long", year: "numeric", month: "long", day: "numeric"
-  }).formatToParts(now);
-  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-  const inputParts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit"
-  }).formatToParts(now);
-  const inputValues = Object.fromEntries(inputParts.map(part => [part.type, part.value]));
-  return {
-    long: `${values.weekday} · ${values.month} ${values.day}, ${values.year}`,
-    calendar: `${values.month} ${values.day}, ${values.year}`,
-    input: `${inputValues.year}-${inputValues.month}-${inputValues.day}`
-  };
-}
-
-test("public navigation reaches every product entry point", async ({ page }) => {
-  const errors = monitorConsole(page);
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: /Know why every vehicle/ })).toBeVisible();
-  await page.getByRole("link", { name: "Read the case study" }).first().click();
-  await expect(page).toHaveURL(/\/case-study$/);
-  await page.getByRole("link", { name: /Open live product/ }).first().click();
-  await expect(page).toHaveURL(/\/app$/);
+test("landing page tells the investigation story and launches the product",async({page})=>{
+  const errors=monitorConsole(page);await page.goto("/");
+  await expect(page.getByText("Independent Product Concept",{exact:true})).toBeVisible();
+  await expect(page.getByText("Akash Sangami",{exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:/Find the failure/})).toBeVisible();
+  await expect(page.getByText("Three visits.")).toBeVisible();
+  await page.getByRole("link",{name:/Launch Prototype/}).first().click();
+  await expect(page).toHaveURL(/\/app$/);await expect(page.getByRole("heading",{name:"Operations overview"})).toBeVisible();
+  await expect(page.getByRole("link",{name:"About Akash Sangami"})).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test("location selector opens from the chevron surface and changes operational scope", async ({ page }) => {
-  const errors = monitorConsole(page);
-  await page.goto("/app");
-  await page.getByRole("button", { name: "Operational scope: LOT C" }).click();
-  await expect(page.getByRole("listbox", { name: "Operational scope" })).toBeVisible();
-  await page.getByRole("option", { name: /NORTH GARAGE/ }).click();
-  await expect(page.getByText("Operational scope: NORTH GARAGE", { exact: false })).toBeVisible();
-  await expect(page.getByText("Normal Weekday · v4.8 active")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Operational scope: NORTH GARAGE" })).toBeVisible();
-  await page.getByRole("button", { name: "Dismiss notification" }).click();
-  await expect(page.getByRole("button", { name: "Dismiss notification" })).toHaveCount(0);
+test("global search uses clear controls without advertising hidden shortcuts",async({page})=>{
+  const errors=monitorConsole(page);await page.goto("/app");
+  await page.getByRole("button",{name:"Search incidents, plates, events…"}).click();
+  await expect(page.getByRole("dialog",{name:"Search operations"})).toBeVisible();
+  await expect(page.getByText("⌘ K",{exact:true})).toHaveCount(0);
+  await expect(page.getByText("ESC",{exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"Close search"}).last().click();
+  await expect(page.getByRole("dialog",{name:"Search operations"})).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-test("the current calendar date stays consistent across operational workflows", async ({ page }) => {
-  const errors = monitorConsole(page);
-  const expected = currentChicagoDate();
-  await page.goto("/app");
-  await expect(page.locator(".page-header .eyebrow")).toContainText(expected.long);
-  await page.goto("/app/simulator");
-  await expect(page.getByLabel("Date")).toHaveValue(expected.input);
-  await page.goto("/app/audit");
-  await expect(page.locator(".static-filter").getByText(expected.calendar)).toBeVisible();
-  await page.goto("/app/integrations/incident");
-  await expect(page.locator(".payload-panel pre")).toContainText(expected.input);
-  expect(errors).toEqual([]);
-});
-
-test("role selector changes real permissions and visible access explanation", async ({ page }) => {
-  const errors = monitorConsole(page);
-  await page.goto("/app/policies");
-  await expect(page.getByRole("button", { name: "Publish profile" })).toBeDisabled();
-  await page.getByRole("button", { name: "Demo role: Product Manager" }).click();
-  await page.getByRole("option", { name: /Compliance Admin/ }).click();
-  await expect(page.getByText("Viewing as Compliance Admin")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Publish profile" })).toBeEnabled();
-  await page.getByRole("button", { name: "Publish profile" }).click();
-  await expect(page.getByRole("heading", { name: "Production publish blocked" })).toBeVisible();
-  expect(errors).toEqual([]);
-});
-
-test("notifications close after action and confirmation toasts are dismissible", async ({ page }) => {
-  const errors = monitorConsole(page);
-  await page.goto("/app");
-  await page.getByRole("button", { name: "Open notifications" }).click();
-  await page.getByRole("button", { name: /Policy ambiguity unassigned/ }).click();
-  await expect(page).toHaveURL(/\/app\/policies$/);
-  await expect(page.getByRole("dialog", { name: "Notifications" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Operational scope: LOT C" }).click();
-  await page.getByRole("option", { name: /NORTH GARAGE/ }).click();
-  await expect(page.getByRole("status")).toBeVisible();
-  await page.getByRole("button", { name: "Dismiss notification" }).click();
+test("topbar notifications, search selection, and toast dismissal complete cleanly",async({page})=>{
+  const errors=monitorConsole(page);await page.goto("/app");
+  await page.getByRole("button",{name:"Notifications"}).click();
+  await expect(page.locator(".notification-button i")).toHaveCount(0);
+  await expect(page.getByText("Notifications marked as read")).toBeVisible();
+  await page.getByRole("button",{name:"Dismiss notification"}).click();
   await expect(page.getByRole("status")).toHaveCount(0);
-  expect(errors).toEqual([]);
+  await page.getByRole("button",{name:"Search incidents, plates, events…"}).click();
+  await page.getByPlaceholder("Search incident, vehicle, location…").fill("ARK 4821");
+  await page.getByRole("button",{name:/Student parked in a faculty lot/}).click();
+  await expect(page).toHaveURL(/INC-2026-0042/);expect(errors).toEqual([]);
 });
 
-test("Policy Studio sections, rules, condition editor, history, and governance respond", async ({ page }) => {
-  const errors = monitorConsole(page);
-  await page.goto("/app/policies");
-  await page.getByRole("button", { name: /Paid Parking/ }).click();
-  await expect(page.getByRole("heading", { name: "Paid parking access" })).toBeVisible();
-  await page.getByRole("button", { name: /R-116/ }).click();
-  await expect(page.getByRole("heading", { name: "Visitor event payment" })).toBeVisible();
-  await page.getByRole("button", { name: "Edit Location condition" }).click();
-  await page.getByLabel("Select Location").selectOption("is any paid event lot");
-  await page.getByRole("button", { name: "Apply" }).click();
-  await expect(page.getByText("is any paid event lot")).toBeVisible();
-  await page.getByRole("button", { name: "Toggle rule history" }).click();
-  await expect(page.getByText("R-116 change history")).toBeVisible();
-  await page.getByRole("button", { name: /Audit & Publishing/ }).click();
-  await expect(page.getByRole("heading", { name: "Governance and publishing controls" })).toBeVisible();
-  await page.getByRole("button", { name: /Approval evidence/ }).click();
-  await expect(page.getByText("Profile changelog", { exact: true })).toBeVisible();
-  expect(errors).toEqual([]);
+test("Generate Incident creates the designed grace-period case with linked evidence",async({page})=>{
+  const errors=monitorConsole(page);await page.addInitScript(()=>localStorage.removeItem("glide-investigator-generation-index"));await page.goto("/app");
+  await page.getByRole("button",{name:"Generate Incident"}).first().click();
+  await expect(page).toHaveURL(/INC-2026-0042/);await expect(page.getByRole("heading",{name:"Student parked in a faculty lot and didn’t get a violation"})).toBeVisible();
+  await expect(page.getByText("Repeated short stays in a faculty-only lot",{exact:true})).toHaveCount(0);
+  await expect(page.getByText("Student permit · faculty lot · no violation generated")).toBeVisible();
+  await expect(page.getByText("Three visits totaled 37m 30s of unauthorized parking.")).toBeVisible();
+  await page.getByText("Grace configuration loaded").click();
+  await expect(page.getByRole("heading",{name:"Grace configuration loaded"})).toBeVisible();
+  await page.getByRole("button",{name:"Close",exact:true}).click();expect(errors).toEqual([]);
 });
 
-test("simulator inputs invalidate stale results, run, save, and filter test cases", async ({ page }) => {
-  const errors = monitorConsole(page);
-  await page.goto("/app/simulator");
-  await page.getByRole("button", { name: /Prepaid reservation/ }).click();
-  await page.getByLabel("Payment state").selectOption("Unpaid");
-  await expect(page.getByText("Inputs changed")).toBeVisible();
-  await page.getByRole("button", { name: "Run evaluation" }).click();
-  await expect(page.getByRole("heading", { name: "The prepaid reservation has no confirmed payment." })).toBeVisible();
-  await page.getByRole("button", { name: "Save as test case" }).click();
-  await expect(page.getByRole("button", { name: "Test case saved" })).toBeDisabled();
-  await page.getByRole("button", { name: "Review", exact: true }).click();
-  await page.getByRole("button", { name: "View test cases" }).click();
-  await expect(page.getByText("T-003")).toBeVisible();
-  await expect(page.getByText("T-001")).toHaveCount(0);
-  expect(errors).toEqual([]);
+test("incident evidence, sharing, source filters, and drawers remain operable",async({page})=>{
+  const errors=monitorConsole(page);await page.goto("/app/incidents/INC-2026-0042");
+  await page.getByRole("button",{name:"Reset demo"}).click();
+  await expect(page.getByRole("button",{name:"Defect Report"})).toBeDisabled();
+  await page.getByRole("button",{name:"Share"}).click();
+  await expect(page.getByText("Incident link copied")).toBeVisible();
+  await page.getByRole("button",{name:"Dismiss notification"}).click();
+  await page.locator(".timeline-event").first().click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button",{name:"Close",exact:true}).click();
+  await page.getByLabel("System").selectOption("Permits");
+  await expect(page.locator(".record-grid>button")).toHaveCount(1);expect(errors).toEqual([]);
 });
 
-test("integration rows and architecture nodes open details; incident actions persist", async ({ page }) => {
-  const errors = monitorConsole(page);
-  await page.goto("/app/integrations");
-  await page.getByRole("button", { name: "GLIDE Eye LPR 128,412 events" }).click();
-  await expect(page.getByText("Selected system")).toBeVisible();
-  await page.getByRole("button", { name: "Close system details" }).click();
-  await page.getByPlaceholder("Filter systems").fill("SpotHero");
-  await page.getByRole("button", { name: "Inspect SpotHero" }).click();
-  await expect(page).toHaveURL(/\/app\/integrations\/incident$/);
-  await page.getByRole("button", { name: "Demo role: Product Manager" }).click();
-  await page.getByRole("option", { name: /Compliance Admin/ }).click();
-  await page.getByRole("button", { name: /Retry synchronization/ }).click();
-  await expect(page.getByRole("heading", { name: "Confirm synchronization retry" })).toBeVisible();
-  await page.getByLabel("Operator note").fill("Confirmed external evidence before retry.");
-  await page.getByRole("button", { name: "Confirm retry" }).click();
-  await expect(page.getByText("Retry attempt 3 queued")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Retry queued/ })).toBeDisabled();
-  expect(errors).toEqual([]);
+test("staged investigation classifies the loophole, opens citations, answers follow-up, and creates a report",async({page})=>{
+  const errors=monitorConsole(page);await page.goto("/app/incidents/INC-2026-0042");
+  await page.getByRole("button",{name:"Investigate with AI"}).first().click();
+  await expect(page.getByRole("button",{name:"Investigate with AI"}).last()).toBeVisible();
+  await page.getByRole("button",{name:"Investigate with AI"}).last().click();
+  await expect(page.getByText("Investigation in progress")).toBeVisible();
+  await expect(page.getByText("Investigation complete")).toBeVisible({timeout:10_000});
+  await expect(page.getByRole("heading",{name:"Restricted-lot grace handling",level:2})).toBeVisible();
+  await expect(page.getByText("Policy gap",{exact:true}).first()).toBeVisible();
+  await page.getByRole("button",{name:/POL-4.2 Grace timer start/}).first().click();
+  await expect(page.getByRole("heading",{name:"Grace timer start"})).toBeVisible();
+  await page.getByRole("button",{name:"Close",exact:true}).click();
+  await page.getByRole("button",{name:"Why isn't this an engineering bug?"}).click();
+  await page.getByRole("button",{name:"Ask"}).click();
+  await expect(page.getByText(/not automatically as an engineering defect/)).toBeVisible();
+  await page.getByRole("button",{name:/Open generated report/}).click();
+  await expect(page.getByText("Generated remediation report")).toBeVisible();
+  await expect(page.getByRole("heading",{name:/Student vehicles can repeatedly reset/})).toBeVisible();
+  await page.getByRole("button",{name:"Copy Report"}).click();
+  await expect(page.getByText("Investigation report copied as Markdown")).toBeVisible();expect(errors).toEqual([]);
 });
 
-test("audit filters expand and CSV export produces a download", async ({ page }) => {
-  const errors = monitorConsole(page);
-  await page.goto("/app/audit");
-  await page.getByRole("button", { name: "More filters" }).click();
-  await expect(page.getByLabel("Actor")).toBeVisible();
-  await page.getByLabel("Actor").selectOption("Compliance Engine");
-  const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: /Export 2 events/ }).click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toContain("guardrail-audit-lot-c.csv");
-  expect(errors).toEqual([]);
+test("completed investigations and reports persist until the demo is reset",async({page})=>{
+  const errors=monitorConsole(page);await page.goto("/app/incidents/INC-2026-0042");
+  await page.getByRole("button",{name:"Investigate with AI"}).first().click();
+  await page.getByRole("button",{name:"Investigate with AI"}).last().click();
+  await expect(page.getByText("Investigation complete")).toBeVisible({timeout:10_000});
+  await page.getByRole("button",{name:/Open generated report/}).click();
+  await expect(page.getByText("Generated remediation report")).toBeVisible();
+  await page.getByRole("link",{name:/Overview/}).click();
+  await page.getByRole("link",{name:"Open INC-2026-0042"}).click();
+  await expect(page.getByText("Generated remediation report")).toBeVisible();
+  await page.getByRole("button",{name:"Reset demo"}).click();
+  await expect(page).toHaveURL(/INC-2026-0042/);
+  await expect(page.getByText("Demo reset — saved investigations and reports cleared")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Investigate with AI"}).first()).toBeVisible();
+  await expect(page.getByText("Generated remediation report")).toHaveCount(0);expect(errors).toEqual([]);
 });
 
-test("Settings controls alter density, notifications, role, and active section state", async ({ page }) => {
-  const errors = monitorConsole(page);
-  await page.goto("/app/settings");
-  await page.getByRole("button", { name: "Notifications", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Notifications", exact: true })).toHaveClass(/active/);
-  const integrationToggle = page.getByRole("switch").nth(1);
-  await integrationToggle.click();
-  await expect(integrationToggle).toHaveAttribute("aria-checked", "false");
-  await page.getByRole("button", { name: "Access preview" }).click();
-  await page.getByLabel("Current demo role").selectOption("Viewer");
-  await expect(page.getByText("Requires another role").first()).toBeVisible();
-  await page.getByRole("button", { name: "Save preferences" }).click();
-  await expect(page.getByRole("button", { name: "Preferences saved" })).toBeVisible();
-  expect(errors).toEqual([]);
+test("incident filters narrow and restore the queue",async({page})=>{
+  const errors=monitorConsole(page);await page.goto("/app/incidents");
+  await page.getByLabel("Classification").selectOption("expected_behavior");
+  await expect(page.getByText("No defect — service exception applied as designed")).toHaveCount(0);
+  await expect(page.getByText("Service vehicle appeared unenforced")).toBeVisible();
+  await page.getByPlaceholder("Search incident, plate, or location").fill("does not exist");
+  await expect(page.getByText("No incidents match these filters.")).toBeVisible();
+  await page.getByRole("button",{name:"Reset filters"}).click();
+  await expect(page.getByText("Student parked in a faculty lot and didn’t get a violation")).toBeVisible();expect(errors).toEqual([]);
 });
 
-test("mobile navigation and location scope remain usable", async ({ page }) => {
-  const errors = monitorConsole(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/app");
-  await page.getByRole("button", { name: "Operational scope: LOT C" }).click();
-  await page.getByRole("option", { name: /HEALTH SCIENCES DECK/ }).click();
-  await expect(page.getByText("Operational scope: HEALTH SCIENCES DECK", { exact: false })).toBeVisible();
-  await page.getByRole("button", { name: "Open navigation" }).click();
-  await expect(page.getByLabel("Primary navigation")).toHaveClass(/is-open/);
-  await page.getByRole("button", { name: /Simulator/ }).click();
-  await expect(page).toHaveURL(/\/app\/simulator$/);
-  expect(errors).toEqual([]);
+test("policy search, clause inspection, and deep-link highlighting work",async({page})=>{
+  const errors=monitorConsole(page);await page.goto("/app/policy?clause=POL-4.2");
+  await expect(page.getByRole("heading",{name:"Grace timer start",level:2})).toBeVisible();
+  await page.getByPlaceholder("Search clauses").fill("confidence");
+  await page.getByRole("button",{name:/All sections/}).click();
+  await expect(page.getByText("Recognition confidence")).toBeVisible();
+  await page.getByText("Recognition confidence").click();
+  await expect(page.getByText("Selected clause")).toBeVisible();expect(errors).toEqual([]);
+});
+
+test("configuration and cross-system logs support manual inspection",async({page})=>{
+  const errors=monitorConsole(page);await page.goto("/app/configuration");
+  await page.getByRole("button",{name:"Inspect repeat_entry_behavior"}).click();
+  await expect(page.getByRole("heading",{name:"repeat_entry_behavior"})).toBeVisible();
+  await page.getByRole("button",{name:"Close",exact:true}).click();
+  await page.goto("/app/logs?system=Configuration");
+  await expect(page.getByText("Grace configuration loaded")).toBeVisible();
+  await page.getByRole("button",{name:/Grace configuration loaded/}).click();
+  await expect(page.getByText("reset_per_session")).toBeVisible();
+  await page.getByRole("link",{name:"Open incident workspace"}).click();
+  await expect(page).toHaveURL(/INC-2026-0042/);expect(errors).toEqual([]);
+});
+
+test("demo investigation API validates requests and returns structured output",async({request})=>{
+  const invalid=await request.post("/api/investigate",{data:{incidentId:"INC-NOT-REAL"}});expect(invalid.status()).toBe(400);
+  const response=await request.post("/api/investigate",{data:{incidentId:"INC-2026-0049"}});expect(response.ok()).toBeTruthy();
+  const payload=await response.json();expect(payload.mode).toBe("demo");expect(payload.result.classification).toBe("expected_behavior");expect(payload.result.recommendation.actionType).toBe("no_change");
+});
+
+test("mobile navigation and incident workspace have a usable fallback",async({page})=>{
+  const errors=monitorConsole(page);await page.setViewportSize({width:390,height:844});await page.goto("/app/incidents/INC-2026-0042");
+  await page.getByRole("button",{name:"Open navigation"}).click();await expect(page.getByRole("navigation",{name:"Product navigation"})).toBeVisible();
+  await page.getByRole("link",{name:/Parking Policy/}).click();await expect(page.getByRole("heading",{name:"Parking Policy"})).toBeVisible();
+  await expect(page.locator("body")).toHaveJSProperty("scrollWidth",390);expect(errors).toEqual([]);
 });

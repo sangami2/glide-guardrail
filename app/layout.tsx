@@ -4,13 +4,13 @@ import "./public.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://glide-guardrail.vercel.app"),
-  title: "GLIDE Guardrail | Parking Compliance Operations Concept",
-  description: "An independent product concept exploring explainable parking compliance, integration reliability, policy simulation, and operational traceability.",
+  title: "GLIDE Investigator | AI Parking Incident Investigation",
+  description: "An independent product concept for correlating parking operations evidence, classifying failures, and preparing actionable remediation.",
   openGraph: {
-    title: "GLIDE Guardrail | Parking Compliance Operations Concept",
-    description: "An independent concept for making parking policy executable, uncertainty visible, and decisions traceable.",
+    title: "GLIDE Investigator | AI Parking Incident Investigation",
+    description: "Correlate LPR, permits, sessions, payments, configuration, and policy to find and prove the cause of parking incidents.",
     type: "website",
-    siteName: "GLIDE Guardrail"
+    siteName: "GLIDE Investigator"
   }
 };
 

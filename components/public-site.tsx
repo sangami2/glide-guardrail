@@ -2,7 +2,7 @@ import Link from "next/link";
 import ProductMark from "@/components/product-mark";
 import { ArrowDown, ArrowRight, BadgeCheck, BookOpenText, Braces, Clock3, Database, FileCheck2, FileSearch, Github, Linkedin, LockKeyhole, Mail, Network, Radio, ScanSearch, Search, ShieldCheck, SlidersHorizontal, Wrench } from "lucide-react";
 
-const contact={linkedin:"https://www.linkedin.com/in/akashsangami",email:"mailto:akashsangami@gmail.com",github:"https://github.com/sangami2/glide-guardrail"};
+const contact={linkedin:"https://www.linkedin.com/in/akashsangami",email:"mailto:akashsangami@gmail.com",github:"https://github.com/sangami2/glide-investigator"};
 const agentSteps=[
   {n:"01",title:"Timeline",text:"Reconstruct linked events",icon:Clock3},
   {n:"02",title:"Entitlement",text:"Resolve identity and access",icon:BadgeCheck},

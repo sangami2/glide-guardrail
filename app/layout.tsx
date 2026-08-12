@@ -3,7 +3,7 @@ import "./globals.css";
 import "./public.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://glide-guardrail.vercel.app"),
+  metadataBase: new URL("https://glide-investigator.vercel.app"),
   title: "GLIDE Investigator | AI Parking Incident Investigation",
   description: "An independent product concept for correlating parking operations evidence, classifying failures, and preparing actionable remediation.",
   openGraph: {

@@ -3,6 +3,7 @@ import test from "node:test";
 import { incidents, incidentById, systemConfiguration } from "./incidents.ts";
 import { parkingPolicy, policyById } from "./policy.ts";
 import { validateInvestigation } from "./investigation-schema.ts";
+import { formatCentralDateTime, formatCentralDayLabel, formatCentralTime } from "./time.ts";
 
 test("incident library has unique, linked, chronologically valid records",()=>{
   assert.ok(incidents.length>=8);
@@ -61,4 +62,11 @@ test("configuration includes the exact evidence needed to distinguish gaps and d
   assert.ok(keys.has("violation_threshold"));
   assert.ok(keys.has("auto_match_confidence"));
   assert.ok(keys.has("payment_sync_window_seconds"));
+});
+
+test("rendered operational timestamps are stable in Central Time",()=>{
+  assert.equal(formatCentralTime("2026-08-11T09:02:11-05:00"),"9:02 AM");
+  assert.equal(formatCentralTime("2026-08-11T09:02:11-05:00",{seconds:true,hour12:false}),"09:02:11");
+  assert.match(formatCentralDateTime("2026-08-11T09:02:11-05:00"),/Aug 11, 2026, 9:02:11 AM CDT/);
+  assert.equal(formatCentralDayLabel("2026-08-11T23:30:00Z"),"Tuesday · August 11");
 });

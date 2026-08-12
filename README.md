@@ -5,7 +5,7 @@ Independent product concept by [Akash Sangami](https://www.linkedin.com/in/akash
 
 [View the live prototype](https://glide-investigator.vercel.app) · [Read the case study](https://glide-investigator.vercel.app/case-study) · [Open the primary investigation](https://glide-investigator.vercel.app/app/incidents/INC-2026-0042)
 
-GLIDE Investigator is a functional product concept for parking operations teams. It brings fragmented evidence from license-plate recognition, parking sessions, permits, enforcement, payments, system configuration, and written policy into one investigation workspace. The product reconstructs what happened, evaluates likely causes, cites the evidence behind its conclusion, and turns the result into an actionable remediation or defect report.
+GLIDE Investigator is a functional product concept for parking operations teams. It brings fragmented evidence from license-plate recognition, parking sessions, permits, enforcement, payments, integrations, and written policy into one investigation workspace. The product reconstructs what happened, evaluates likely causes, cites the evidence behind its conclusion, and turns the result into an actionable remediation or defect report.
 
 > This is an independent portfolio project. It is not affiliated with or endorsed by Premium Parking, GLIDEPARCS, Anthropic, Northbridge University, or any parking-system provider. All operational data is fictional.
 
@@ -48,7 +48,6 @@ The workflow produces:
 - **Incidents** — a filterable queue with nine authored failure scenarios ready for review.
 - **Incident Workspace** — identity resolution, raw evidence, chronological reconstruction, staged investigation, citations, remediation, follow-up questions, and report export.
 - **Parking Policy** — the governed, searchable policy source supplied to the investigator.
-- **System Configuration** — read-only production settings with anomaly inspection.
 - **Cross-system Logs** — manual exploration of records across every simulated system.
 
 Investigation progress and completed reports persist across navigation. **Reset demo** intentionally clears that state for a fresh walkthrough.
@@ -120,7 +119,6 @@ Useful routes:
 - `/app/incidents` — incident queue
 - `/app/incidents/INC-2026-0042` — primary investigation
 - `/app/policy` — governed parking policy
-- `/app/configuration` — production configuration snapshot
 - `/app/logs` — cross-system evidence explorer
 
 ## Quality checks

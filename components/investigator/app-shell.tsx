@@ -3,23 +3,21 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Activity, Bell, BookOpenText, Braces, ChevronRight, CircleDot, FileSearch, Gauge, Menu, RotateCcw, Search, Settings2, X } from "lucide-react";
+import { Bell, BookOpenText, Braces, ChevronRight, CircleDot, FileSearch, Gauge, Menu, RotateCcw, Search, X } from "lucide-react";
 import { incidents } from "@/lib/incidents";
 import OverviewPage from "./overview-page";
 import IncidentsPage from "./incidents-page";
 import IncidentWorkspace from "./incident-workspace";
 import PolicyPage from "./policy-page";
-import ConfigurationPage from "./configuration-page";
 import LogsPage from "./logs-page";
 import ProductMark from "@/components/product-mark";
 
-export type InvestigatorView="overview"|"incidents"|"incident"|"policy"|"configuration"|"logs";
+export type InvestigatorView="overview"|"incidents"|"incident"|"policy"|"logs";
 
 const nav=[
   {id:"overview" as const,label:"Overview",icon:Gauge,href:"/app"},
   {id:"incidents" as const,label:"Incidents",icon:FileSearch,href:"/app/incidents",count:incidents.filter(item=>item.status!=="Closed").length},
   {id:"policy" as const,label:"Parking Policy",icon:BookOpenText,href:"/app/policy"},
-  {id:"configuration" as const,label:"System Configuration",icon:Settings2,href:"/app/configuration"},
   {id:"logs" as const,label:"Cross-system Logs",icon:Braces,href:"/app/logs"}
 ];
 
@@ -39,7 +37,6 @@ export default function InvestigatorApp({initialView,incidentId}:{initialView:In
     <aside className={`product-sidebar ${mobileOpen?"open":""}`}>
       <div className="tenant-card"><span>NB</span><div><small>Operating context</small><b>Northbridge University</b><em>Single tenant prototype</em></div></div>
       <nav aria-label="Product navigation"><span className="nav-heading">Investigation workspace</span>{nav.map(item=>{const Icon=item.icon;const active=initialView===item.id||(initialView==="incident"&&item.id==="incidents");return <Link key={item.id} href={item.href} className={active?"active":""}><Icon size={17}/><span>{item.label}</span>{item.count&&<em>{item.count}</em>}<ChevronRight className="nav-chevron" size={14}/></Link>})}</nav>
-      <div className="sidebar-status"><div><CircleDot size={14}/><span><b>8 data sources connected</b><small>Last ingest 18 seconds ago</small></span></div><div><Activity size={14}/><span><b>Investigation service ready</b><small>Evidence validation active</small></span></div></div>
       <div className="sidebar-foot"><span>Independent product concept</span><small>Built by Akash Sangami</small></div>
     </aside>
     {mobileOpen&&<button className="mobile-scrim" aria-label="Close navigation" onClick={()=>setMobileOpen(false)}/>}
@@ -59,7 +56,6 @@ export default function InvestigatorApp({initialView,incidentId}:{initialView:In
         {initialView==="incidents"&&<IncidentsPage/>}
         {initialView==="incident"&&incidentId&&<IncidentWorkspace incidentId={incidentId} notify={setToast}/>}
         {initialView==="policy"&&<PolicyPage/>}
-        {initialView==="configuration"&&<ConfigurationPage/>}
         {initialView==="logs"&&<LogsPage/>}
       </main>
     </div>

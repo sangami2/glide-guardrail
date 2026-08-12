@@ -135,17 +135,17 @@ test("policy search, clause inspection, and deep-link highlighting work",async({
   await expect(page.getByText("Selected clause")).toBeVisible();expect(errors).toEqual([]);
 });
 
-test("configuration and cross-system logs support manual inspection",async({page})=>{
-  const errors=monitorConsole(page);await page.goto("/app/configuration");
-  await page.getByRole("button",{name:"Inspect repeat_entry_behavior"}).click();
-  await expect(page.getByRole("heading",{name:"repeat_entry_behavior"})).toBeVisible();
-  await page.getByRole("button",{name:"Close",exact:true}).click();
-  await page.goto("/app/logs?system=Configuration");
+test("cross-system logs support manual configuration-evidence inspection",async({page})=>{
+  const errors=monitorConsole(page);await page.goto("/app/logs?system=Configuration");
   await expect(page.getByText("Grace configuration loaded")).toBeVisible();
   await page.getByRole("button",{name:/Grace configuration loaded/}).click();
   await expect(page.getByText("reset_per_session")).toBeVisible();
   await page.getByRole("link",{name:"Open incident workspace"}).click();
   await expect(page).toHaveURL(/INC-2026-0042/);expect(errors).toEqual([]);
+});
+
+test("the standalone system configuration page is removed",async({request})=>{
+  const response=await request.get("/app/configuration");expect(response.status()).toBe(404);
 });
 
 test("demo investigation API validates requests and returns structured output",async({request})=>{

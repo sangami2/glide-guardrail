@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const routes=["/","/case-study","/about","/app","/app/incidents","/app/incidents/INC-2026-0042","/app/policy","/app/configuration","/app/logs"];
+const routes=["/","/case-study","/about","/app","/app/incidents","/app/incidents/INC-2026-0042","/app/policy","/app/logs"];
 
 function monitorErrors(page:Page){
   const errors:string[]=[];
@@ -102,4 +102,10 @@ test("the evidence view has one clear investigation entry point",async({page})=>
   await page.goto("/app/incidents/INC-2026-0042");
   await expect(page.getByText("Evidence package is ready")).toHaveCount(0);
   await expect(page.getByRole("button",{name:"Investigate with AI"})).toHaveCount(1);
+});
+
+test("the sidebar omits decorative service-status messaging",async({page})=>{
+  await page.goto("/app");
+  await expect(page.getByText("8 data sources connected")).toHaveCount(0);
+  await expect(page.getByText("Investigation service ready")).toHaveCount(0);
 });

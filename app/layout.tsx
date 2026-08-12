@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "An independent product concept for correlating parking operations evidence, classifying failures, and preparing actionable remediation.",
   openGraph: {
     title: "GLIDE Investigator | AI Parking Incident Investigation",
-    description: "Correlate LPR, permits, sessions, payments, configuration, and policy to find and prove the cause of parking incidents.",
+    description: "Correlate LPR, permits, sessions, payments, integrations, and policy to find and prove the cause of parking incidents.",
     type: "website",
     siteName: "GLIDE Investigator"
   }

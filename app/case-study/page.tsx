@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: "Designing an evidence-constrained AI investigator for parking operations.",
   openGraph: {
     title: "GLIDE Investigator Case Study | Akash Sangami",
-    description: "A functional enterprise concept for agentic incident investigation across parking systems, configuration, and policy.",
+    description: "A functional enterprise concept for agentic incident investigation across parking systems, integrations, and policy.",
     type: "article"
   }
 };

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, CircleAlert, Clock3, SearchCheck, ShieldAlert } from "lucide-react";
+import { ArrowRight, CheckCircle2, CircleAlert, SearchCheck, ShieldAlert } from "lucide-react";
 import { incidents } from "@/lib/incidents";
 import { formatCentralDayLabel, formatCentralTime } from "@/lib/time";
 import { PageTitle, SeverityBadge } from "./shared";
@@ -26,6 +26,6 @@ export default function OverviewPage() {
         </section>
       </aside>
     </div>
-    <section className="surface evidence-health"><div className="surface-header"><div><span>Data availability</span><h2>Evidence source health</h2></div><small><Clock3 size={13}/> Live snapshot</small></div><div>{["LPR","Sessions","Permits","Enforcement","Violations","Payments","Configuration","Integrations"].map((system,index)=><Link href={`/app/logs?system=${system}`} key={system}><span className={`source-health ${index===7?"delayed":"healthy"}`}/><b>{system}</b><small>{index===7?"2 delayed events":"Healthy"}</small><ArrowRight size={13}/></Link>)}</div></section>
+    <section className="surface evidence-health"><div className="surface-header"><div><span>Data availability</span><h2>Evidence source health</h2></div></div><div>{["LPR","Sessions","Permits","Enforcement","Violations","Payments","Integrations"].map((system,index)=><Link href={`/app/logs?system=${system}`} key={system}><span className={`source-health ${index===6?"delayed":"healthy"}`}/><b>{system}</b><small>{index===6?"2 delayed events":"Healthy"}</small><ArrowRight size={13}/></Link>)}</div></section>
   </div>;
 }
